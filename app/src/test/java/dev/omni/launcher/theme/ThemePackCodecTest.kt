@@ -56,7 +56,7 @@ class ThemePackCodecTest {
     fun rejectsUnknownFields() {
         val source = ThemePackCodec.encode(sample).replace(
             "\"schema_version\": 1,",
-            "\"schema_version\": 1,\\n  \"run_script\": \"not-supported\","
+            "\"schema_version\": 1,\n  \"run_script\": \"not-supported\","
         )
         assertThrows(IllegalArgumentException::class.java) { ThemePackCodec.decode(source) }
     }
