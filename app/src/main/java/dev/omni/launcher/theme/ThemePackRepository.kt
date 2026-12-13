@@ -57,15 +57,7 @@ class ThemePackRepository(context: Context) {
         return ThemePackCodec.decode(file.readText(Charsets.UTF_8))
     }
 
-    fun list(): List<ThemePackMetadata> = if (!directory.isDirectory) {
-        emptyList()
-    } else {
-        directory.listFiles()
-            .orEmpty()
-            .filter { it.isFile && it.extension == "json" }
-            .map { ThemePackCodec.decode(it.readText(Charsets.UTF_8)).metadata }
-            .sortedBy { it.name.lowercase() }
-    }
+    fun list(): List<ThemePackMetadata> = listThemePackMetadata(directory)
 
     fun remove(id: String): Boolean = fileFor(id).let { it.isFile && it.delete() }
 
@@ -95,4 +87,29 @@ class ThemePackRepository(context: Context) {
         }
         return output.toByteArray()
     }
+}
+
+/**
+ * Lists valid packs independently: a damaged file must not hide other installed themes.
+ * Stored files are bounded before reading, and their filename must match the validated ID.
+ */
+internal fun listThemePackMetadata(directory: File): List<ThemePackMetadata> {
+    if (!directory.isDirectory) return emptyList()
+
+    return directory.listFiles()
+        .orEmpty()
+        .asSequence()
+        .filter { it.isFile && it.extension == "json" }
+        .mapNotNull { file ->
+            if (file.length() > ThemePackCodec.MAX_PACK_BYTES) return@mapNotNull null
+            try {
+                ThemePackCodec.decode(file.readText(Charsets.UTF_8))
+                    .metadata
+                    .takeIf { it.id == file.nameWithoutExtension }
+            } catch (_: Exception) {
+                null
+            }
+        }
+        .sortedBy { it.name.lowercase() }
+        .toList()
 }
