@@ -85,7 +85,9 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 val savedId = appearance.getString("custom_theme_pack_id", null)
                 if (savedId != null) {
-                    customThemePack = runCatching { ThemePackRepository(this@MainActivity).load(savedId) }.getOrNull()
+                    customThemePack = withContext(Dispatchers.IO) {
+                        runCatching { ThemePackRepository(this@MainActivity).load(savedId) }.getOrNull()
+                    }
                     if (customThemePack == null && palette == "custom") palette = "dynamic"
                 }
             }
