@@ -82,13 +82,18 @@ class MainActivity : ComponentActivity() {
             var themeMode by remember { mutableStateOf(appearance.getString("theme_mode", "system") ?: "system") }
             var palette by remember { mutableStateOf(appearance.getString("theme_palette", "dynamic") ?: "dynamic") }
             var customThemePack by remember { mutableStateOf<ThemePack?>(null) }
+            var customThemePackGeneration by remember { mutableStateOf(0) }
             LaunchedEffect(Unit) {
                 val savedId = appearance.getString("custom_theme_pack_id", null)
                 if (savedId != null) {
-                    customThemePack = withContext(Dispatchers.IO) {
+                    val requestGeneration = customThemePackGeneration
+                    val restoredPack = withContext(Dispatchers.IO) {
                         runCatching { ThemePackRepository(this@MainActivity).load(savedId) }.getOrNull()
                     }
-                    if (customThemePack == null && palette == "custom") palette = "dynamic"
+                    if (customThemePackGeneration == requestGeneration) {
+                        customThemePack = restoredPack
+                        if (restoredPack == null && palette == "custom") palette = "dynamic"
+                    }
                 }
             }
             OmniTheme(mode = themeMode, palette = palette, customPack = customThemePack) {
@@ -98,6 +103,7 @@ class MainActivity : ComponentActivity() {
                         palette = palette,
                         customThemePack = customThemePack,
                         onCustomThemePackChange = { pack ->
+                            customThemePackGeneration += 1
                             customThemePack = pack
                             appearance.edit().putString("custom_theme_pack_id", pack?.metadata?.id).apply()
                             if (pack != null) {
