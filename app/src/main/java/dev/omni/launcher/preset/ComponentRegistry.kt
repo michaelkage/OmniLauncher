@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -171,13 +172,13 @@ private fun AppRow(app: LaunchableApp, showLabel: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.componentName)) }
+            .clickable(role = Role.Button) { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.componentName)) }
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         androidx.compose.foundation.Image(
             bitmap = iconBitmap,
-            contentDescription = app.label,
+            contentDescription = if (showLabel) null else app.label,
             modifier = Modifier.size(40.dp)
         )
         if (showLabel) {
@@ -196,14 +197,14 @@ private fun AppTile(app: LaunchableApp, showLabel: Boolean) {
     val iconBitmap = remember(app.icon) { app.icon.toBitmap(96, 96).asImageBitmap() }
     Column(
         modifier = Modifier
-            .clickable { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.componentName)) }
+            .clickable(role = Role.Button) { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.componentName)) }
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         androidx.compose.foundation.Image(
             bitmap = iconBitmap,
-            contentDescription = app.label,
+            contentDescription = if (showLabel) null else app.label,
             modifier = Modifier.size(48.dp)
         )
         if (showLabel) {
