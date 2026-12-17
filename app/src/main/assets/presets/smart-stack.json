@@ -19,7 +19,7 @@
         "type": "stack",
         "spacing": 12,
         "children": [
-          { "type": "list", "show_labels": true, "max_visible_items": 8 },
+          { "type": "list", "show_labels": true, "show_search": false, "max_visible_items": 8 },
           { "type": "dock", "show_labels": false, "max_visible_items": 4 }
         ]
       }
