@@ -56,6 +56,7 @@ data class LayoutComponent(
     val style: String? = null,
     val behavior: String? = null,
     @SerialName("show_labels") val showLabels: Boolean = true,
+    @SerialName("show_search") val showSearch: Boolean = true,
     @SerialName("max_visible_items") val maxVisibleItems: Int? = null,
     val columns: Int = 4,
     val spacing: Int = 10,
