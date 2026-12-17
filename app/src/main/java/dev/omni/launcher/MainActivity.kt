@@ -856,12 +856,7 @@ private fun OmniHome(
                                 val metadata = pack.metadata
                                 val isActive = customThemePack?.metadata?.id == metadata.id && palette == "custom"
                                 Column(
-                                    modifier = Modifier.fillMaxWidth().clickable {
-                                        scope.launch {
-                                            onCustomThemePackChange(pack)
-                                            error = "Applied theme: ${pack.metadata.name}."
-                                        }
-                                    }.padding(vertical = 6.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(metadata.name, style = MaterialTheme.typography.titleSmall)
@@ -882,8 +877,15 @@ private fun OmniHome(
                                             )
                                         }
                                     }
-                                    Text(if (isActive) "Currently applied · tap to apply" else "Tap to apply", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                    Text(if (isActive) "Currently applied" else "Not currently applied", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     Row {
+                                        TextButton(
+                                            enabled = !isActive,
+                                            onClick = {
+                                                onCustomThemePackChange(pack)
+                                                error = "Applied theme: ${pack.metadata.name}."
+                                            }
+                                        ) { Text("Apply") }
                                         TextButton(onClick = {
                                             themePackToExport = pack
                                             themePackExportLauncher.launch("${metadata.id}.json")
