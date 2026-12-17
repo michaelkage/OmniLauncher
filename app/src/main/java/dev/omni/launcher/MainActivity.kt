@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -444,6 +445,17 @@ private fun OmniHome(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(
+                    start = document.layout.padding.left.dp,
+                    top = document.layout.padding.top.dp,
+                    end = document.layout.padding.right.dp,
+                    bottom = document.layout.padding.bottom.dp
+                ),
+                horizontalAlignment = when (document.layout.alignment.lowercase()) {
+                    "center" -> androidx.compose.ui.Alignment.CenterHorizontally
+                    "end", "right" -> androidx.compose.ui.Alignment.End
+                    else -> androidx.compose.ui.Alignment.Start
+                },
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 itemsIndexed(document.layout.components) { _, component ->
