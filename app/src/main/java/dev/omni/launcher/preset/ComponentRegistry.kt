@@ -247,10 +247,16 @@ private fun filteredApps(
     val excluded = component.filter?.excludePackages.orEmpty().toSet()
     val filtered = apps.filterNot { it.packageName in excluded }
         .filter { matchesAppSearch(it.label, it.packageName, query) }
-    val ordered = if (component.behavior == "alphabetical") {
-        filtered.sortedBy { it.label.lowercase() }
-    } else {
-        filtered
-    }
+    val ordered = orderApps(filtered, component.behavior) { it.label }
     return component.maxVisibleItems?.let { ordered.take(it.coerceIn(1, 500)) } ?: ordered
+}
+
+internal fun <T> orderApps(
+    apps: List<T>,
+    behavior: String?,
+    label: (T) -> String
+): List<T> = if (behavior == "alphabetical") {
+    apps.sortedBy { label(it).lowercase() }
+} else {
+    apps
 }
