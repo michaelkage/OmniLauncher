@@ -247,5 +247,10 @@ private fun filteredApps(
     val excluded = component.filter?.excludePackages.orEmpty().toSet()
     val filtered = apps.filterNot { it.packageName in excluded }
         .filter { matchesAppSearch(it.label, it.packageName, query) }
-    return component.maxVisibleItems?.let { filtered.take(it.coerceIn(1, 500)) } ?: filtered
+    val ordered = if (component.behavior == "alphabetical") {
+        filtered.sortedBy { it.label.lowercase() }
+    } else {
+        filtered
+    }
+    return component.maxVisibleItems?.let { ordered.take(it.coerceIn(1, 500)) } ?: ordered
 }
