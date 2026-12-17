@@ -230,7 +230,7 @@ private fun OmniHome(
                     withContext(Dispatchers.IO) {
                         val input = context.contentResolver.openInputStream(uri)
                             ?: throw IllegalStateException("Could not open the selected archive.")
-                        repository.importOmni(input)
+                        input.use { repository.importOmni(it) }
                     }
                 }
                 result.onSuccess { imported ->
