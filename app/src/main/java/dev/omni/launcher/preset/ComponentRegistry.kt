@@ -94,7 +94,9 @@ private fun ListRenderer(component: LayoutComponent, apps: List<LaunchableApp>) 
         filteredApps(component, apps, query)
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AppSearchField(query = query, onQueryChange = { query = it })
+        if (component.showSearch) {
+            AppSearchField(query = query, onQueryChange = { query = it })
+        }
         if (visible.isEmpty()) {
             Text("No apps found", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
