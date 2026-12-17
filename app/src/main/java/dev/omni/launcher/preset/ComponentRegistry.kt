@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.asImageBitmap
@@ -172,8 +173,8 @@ private fun AppRow(app: LaunchableApp, showLabel: Boolean) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button) { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.componentName)) }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 4.dp)
+            .clickable(role = Role.Button) { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.componentName)) },
         verticalAlignment = Alignment.CenterVertically
     ) {
         androidx.compose.foundation.Image(
@@ -197,8 +198,8 @@ private fun AppTile(app: LaunchableApp, showLabel: Boolean) {
     val iconBitmap = remember(app.icon) { app.icon.toBitmap(96, 96).asImageBitmap() }
     Column(
         modifier = Modifier
-            .clickable(role = Role.Button) { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.componentName)) }
-            .padding(6.dp),
+            .padding(6.dp)
+            .clickable(role = Role.Button) { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.componentName)) },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -208,7 +209,14 @@ private fun AppTile(app: LaunchableApp, showLabel: Boolean) {
             modifier = Modifier.size(48.dp)
         )
         if (showLabel) {
-            Text(app.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            Text(
+                app.label,
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
