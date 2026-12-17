@@ -15,7 +15,7 @@
     "padding": { "top": 32, "left": 20, "right": 20, "bottom": 24 },
     "components": [
       { "type": "clock_widget", "style": "minimal_text_24h" },
-      { "type": "grid", "columns": 4, "spacing": 12, "show_labels": true, "max_visible_items": 24 },
+      { "type": "grid", "columns": 4, "spacing": 12, "show_labels": true, "show_search": false, "max_visible_items": 24 },
       { "type": "dock", "spacing": 18, "show_labels": false, "max_visible_items": 5 }
     ]
   }
