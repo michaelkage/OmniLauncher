@@ -10,7 +10,7 @@ class AppSearchVisibilityTest {
 
     @Test
     fun legacyComponentsKeepSearchVisibleByDefault() {
-        val component = json.decodeFromString<LayoutComponent>(\"\\\"type\\\":\\\"list\\\"\")
+        val component = json.decodeFromString<LayoutComponent>("""{"type":"list"}""")
 
         assertTrue(component.showSearch)
     }
@@ -18,7 +18,7 @@ class AppSearchVisibilityTest {
     @Test
     fun presetsCanExplicitlyHideSearch() {
         val component = json.decodeFromString<LayoutComponent>(
-            \"\\\"type\\\":\\\"grid\\\",\\\"show_search\\\":false\"
+            """{"type":"grid","show_search":false}"""
         )
 
         assertFalse(component.showSearch)
