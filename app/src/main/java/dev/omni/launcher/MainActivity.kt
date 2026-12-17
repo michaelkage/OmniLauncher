@@ -302,17 +302,22 @@ private fun OmniHome(
     }
 
     LaunchedEffect(Unit) {
-        val savedSelection = selectedPresetId.removePrefix("saved:")
+        // Do not let delayed startup restoration overwrite a preset selected by the user.
+        val initialPresetGeneration = presetLoadGeneration
+        val initialSelection = selectedPresetId
+        val savedSelection = initialSelection.removePrefix("saved:")
         savedPresetIds = withContext(Dispatchers.IO) { repository.savedPresetIds() }
         val migrationDone = preferences.getBoolean("preset_selection_namespace_v1_migrated", false)
         val isLegacySavedSelection = !migrationDone &&
-            !selectedPresetId.startsWith("saved:") &&
-            selectedPresetId in savedPresetIds
+            !initialSelection.startsWith("saved:") &&
+            initialSelection in savedPresetIds
         preferences.edit().putBoolean("preset_selection_namespace_v1_migrated", true).apply()
-        selectPreset(
-            if (selectedPresetId.startsWith("saved:") || isLegacySavedSelection) "saved:$savedSelection"
-            else selectedPresetId
-        )
+        if (presetLoadGeneration == initialPresetGeneration) {
+            selectPreset(
+                if (initialSelection.startsWith("saved:") || isLegacySavedSelection) "saved:$savedSelection"
+                else initialSelection
+            )
+        }
         refreshApps()
         installedThemePacks = withContext(Dispatchers.IO) { runCatching { themePackRepository.list().map { themePackRepository.load(it.id) } }.getOrDefault(emptyList()) }
     }
