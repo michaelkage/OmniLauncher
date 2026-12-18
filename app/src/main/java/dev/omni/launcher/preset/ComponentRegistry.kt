@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,11 +78,27 @@ private fun ClockRenderer(component: LayoutComponent) {
             delay(1_000)
         }
     }
-    val pattern = if (component.style == "minimal_text_24h") "HH:mm" else "h:mm a"
+    val pattern = if (component.style in setOf("minimal_text_24h", "digital_24h", "editorial_24h")) {
+        "HH:mm"
+    } else {
+        "h:mm a"
+    }
+    val digital = component.style == "digital_24h"
+    val editorial = component.style == "editorial_24h"
     Text(
         text = now.format(DateTimeFormatter.ofPattern(pattern)),
-        fontSize = 48.sp,
-        fontWeight = FontWeight.Light,
+        fontSize = when {
+            digital -> 42.sp
+            editorial -> 56.sp
+            else -> 48.sp
+        },
+        fontWeight = when {
+            digital -> FontWeight.SemiBold
+            editorial -> FontWeight.ExtraLight
+            else -> FontWeight.Light
+        },
+        fontFamily = if (digital) FontFamily.Monospace else FontFamily.Default,
+        letterSpacing = if (digital) 2.sp else 0.sp,
         color = MaterialTheme.colorScheme.onBackground
     )
     Spacer(Modifier.height(24.dp))
