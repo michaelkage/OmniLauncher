@@ -14,7 +14,7 @@
     "alignment": "start",
     "padding": { "top": 32, "left": 20, "right": 20, "bottom": 24 },
     "components": [
-      { "type": "clock_widget", "style": "minimal_text_24h" },
+      { "type": "clock_widget", "style": "editorial_24h" },
       {
         "type": "stack",
         "spacing": 12,
