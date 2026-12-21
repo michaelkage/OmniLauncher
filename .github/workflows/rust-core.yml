@@ -1,0 +1,34 @@
+name: Rust core
+on:
+  push:
+    paths:
+      - "native/omni-core/**"
+      - ".github/workflows/rust-core.yml"
+  pull_request:
+    paths:
+      - "native/omni-core/**"
+      - ".github/workflows/rust-core.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Verify omni-core
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native/omni-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native/omni-core
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Tests
+        run: cargo test --all-targets
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
