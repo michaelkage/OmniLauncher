@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "preset_metadata": {
+    "id": "shared-fixture",
+    "name": "Shared Fixture",
+    "author": "Omni Tests",
+    "version": "1.0.0",
+    "engine_version": "0.1.0"
+  },
+  "global_styles": {
+    "font_family": "system_sans",
+    "animation_curve": "standard"
+  },
+  "interaction_matrix": [],
+  "layout_hierarchy": {
+    "type": "vertical_scroll_stack",
+    "alignment": "start",
+    "padding": { "top": 12, "left": 12, "right": 12, "bottom": 12 },
+    "components": [
+      { "type": "clock_widget", "style": "minimal_text_24h" },
+      {
+        "type": "stack",
+        "children": [
+          { "type": "grid", "columns": 4, "spacing": 10, "show_search": false }
+        ]
+      }
+    ]
+  }
+}
