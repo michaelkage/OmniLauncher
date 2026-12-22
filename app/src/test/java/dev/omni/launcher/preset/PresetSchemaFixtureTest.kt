@@ -24,7 +24,7 @@ class PresetSchemaFixtureTest {
         assertEquals("vertical_scroll_stack", document.layout.type)
         assertEquals(listOf("clock_widget", "stack"), document.layout.components.map { it.type })
         assertEquals("grid", document.layout.components[1].children.single().type)
-        assertFalse(document.layout.components[1].children.single().showSearch.not())
+        assertFalse(document.layout.components[1].children.single().showSearch)
     }
 
     @Test
