@@ -105,61 +105,8 @@ class PresetRepository(context: Context) {
         return document
     }
 
-    fun validate(document: PresetDocument): List<PresetValidationIssue> {
-        val issues = mutableListOf<PresetValidationIssue>()
-        if (document.schemaVersion != SUPPORTED_SCHEMA_VERSION) {
-            issues += PresetValidationIssue("$.schema_version", "Expected schema version $SUPPORTED_SCHEMA_VERSION.")
-        }
-        if (!document.metadata.id.matches(Regex("[A-Za-z0-9._-]{1,64}"))) {
-            issues += PresetValidationIssue("$.preset_metadata.id", "ID must be 1–64 characters using letters, numbers, dots, underscores, or hyphens.")
-        }
-        if (document.metadata.name.isBlank()) issues += PresetValidationIssue("$.preset_metadata.name", "Name cannot be blank.")
-        if (document.layout.type != "vertical_scroll_stack") {
-            issues += PresetValidationIssue("$.layout_hierarchy.type", "Unsupported root type '${document.layout.type}'.")
-        }
-
-        val padding = document.layout.padding
-        if (listOf(padding.top, padding.left, padding.right, padding.bottom).any { it !in 0..256 }) {
-            issues += PresetValidationIssue("$.layout_hierarchy.padding", "Padding values must be between 0 and 256 dp.")
-        }
-        if (document.layout.components.size > MAX_COMPONENTS) {
-            issues += PresetValidationIssue("$.layout_hierarchy.components", "A preset may contain at most $MAX_COMPONENTS root components.")
-        }
-
-        var totalComponents = 0
-        fun validateComponents(components: List<LayoutComponent>, path: String, depth: Int) {
-            if (depth > MAX_DEPTH) {
-                issues += PresetValidationIssue(path, "Component nesting exceeds the maximum depth of $MAX_DEPTH.")
-                return
-            }
-            components.forEachIndexed { index, component ->
-                totalComponents += 1
-                if (totalComponents > MAX_TOTAL_COMPONENTS) {
-                    issues += PresetValidationIssue(path, "A preset may contain at most $MAX_TOTAL_COMPONENTS components in total.")
-                    return
-                }
-                val componentPath = "$path[$index]"
-                if (component.type !in SUPPORTED_COMPONENTS) {
-                    issues += PresetValidationIssue("$componentPath.type", "Unknown component type '${component.type}'.")
-                }
-                if (component.maxVisibleItems != null && component.maxVisibleItems !in 1..500) {
-                    issues += PresetValidationIssue("$componentPath.max_visible_items", "Must be between 1 and 500.")
-                }
-                if (component.columns !in 1..8) {
-                    issues += PresetValidationIssue("$componentPath.columns", "Grid columns must be between 1 and 8.")
-                }
-                if (component.spacing !in 0..64) {
-                    issues += PresetValidationIssue("$componentPath.spacing", "Spacing must be between 0 and 64 dp.")
-                }
-                if (component.children.size > MAX_COMPONENTS) {
-                    issues += PresetValidationIssue("$componentPath.children", "A component may contain at most $MAX_COMPONENTS children.")
-                }
-                validateComponents(component.children, "$componentPath.children", depth + 1)
-            }
-        }
-        validateComponents(document.layout.components, "$.layout_hierarchy.components", 1)
-        return issues
-    }
+    fun validate(document: PresetDocument): List<PresetValidationIssue> =
+        PresetDocumentValidator.validate(document)
 
     companion object {
         const val SUPPORTED_SCHEMA_VERSION = 1
@@ -169,5 +116,103 @@ class PresetRepository(context: Context) {
         val SUPPORTED_COMPONENTS = setOf(
             "clock_widget", "app_list_container", "list", "grid", "dock", "stack"
         )
+    }
+}
+
+
+/** Pure schema validation shared by repository code and JVM parity tests. */
+object PresetDocumentValidator {
+    fun validate(document: PresetDocument): List<PresetValidationIssue> {
+        val issues = mutableListOf<PresetValidationIssue>()
+        if (document.schemaVersion != PresetRepository.SUPPORTED_SCHEMA_VERSION) {
+            issues += PresetValidationIssue(
+                "$.schema_version",
+                "Expected schema version ${PresetRepository.SUPPORTED_SCHEMA_VERSION}."
+            )
+        }
+        if (!document.metadata.id.matches(Regex("[A-Za-z0-9._-]{1,64}"))) {
+            issues += PresetValidationIssue(
+                "$.preset_metadata.id",
+                "ID must be 1–64 characters using letters, numbers, dots, underscores, or hyphens."
+            )
+        }
+        if (document.metadata.name.isBlank()) {
+            issues += PresetValidationIssue("$.preset_metadata.name", "Name cannot be blank.")
+        }
+        if (document.layout.type != "vertical_scroll_stack") {
+            issues += PresetValidationIssue(
+                "$.layout_hierarchy.type",
+                "Unsupported root type '${document.layout.type}'."
+            )
+        }
+
+        val padding = document.layout.padding
+        if (listOf(padding.top, padding.left, padding.right, padding.bottom).any { it !in 0..256 }) {
+            issues += PresetValidationIssue(
+                "$.layout_hierarchy.padding",
+                "Padding values must be between 0 and 256 dp."
+            )
+        }
+        if (document.layout.components.size > PresetRepository.MAX_COMPONENTS) {
+            issues += PresetValidationIssue(
+                "$.layout_hierarchy.components",
+                "A preset may contain at most ${PresetRepository.MAX_COMPONENTS} root components."
+            )
+        }
+
+        var totalComponents = 0
+        fun validateComponents(components: List<LayoutComponent>, path: String, depth: Int) {
+            if (depth > PresetRepository.MAX_DEPTH) {
+                issues += PresetValidationIssue(
+                    path,
+                    "Component nesting exceeds the maximum depth of ${PresetRepository.MAX_DEPTH}."
+                )
+                return
+            }
+            components.forEachIndexed { index, component ->
+                totalComponents += 1
+                if (totalComponents > PresetRepository.MAX_TOTAL_COMPONENTS) {
+                    issues += PresetValidationIssue(
+                        path,
+                        "A preset may contain at most ${PresetRepository.MAX_TOTAL_COMPONENTS} components in total."
+                    )
+                    return
+                }
+                val componentPath = "$path[$index]"
+                if (component.type !in PresetRepository.SUPPORTED_COMPONENTS) {
+                    issues += PresetValidationIssue(
+                        "$componentPath.type",
+                        "Unknown component type '${component.type}'."
+                    )
+                }
+                if (component.maxVisibleItems != null && component.maxVisibleItems !in 1..500) {
+                    issues += PresetValidationIssue(
+                        "$componentPath.max_visible_items",
+                        "Must be between 1 and 500."
+                    )
+                }
+                if (component.columns !in 1..8) {
+                    issues += PresetValidationIssue(
+                        "$componentPath.columns",
+                        "Grid columns must be between 1 and 8."
+                    )
+                }
+                if (component.spacing !in 0..64) {
+                    issues += PresetValidationIssue(
+                        "$componentPath.spacing",
+                        "Spacing must be between 0 and 64 dp."
+                    )
+                }
+                if (component.children.size > PresetRepository.MAX_COMPONENTS) {
+                    issues += PresetValidationIssue(
+                        "$componentPath.children",
+                        "A component may contain at most ${PresetRepository.MAX_COMPONENTS} children."
+                    )
+                }
+                validateComponents(component.children, "$componentPath.children", depth + 1)
+            }
+        }
+        validateComponents(document.layout.components, "$.layout_hierarchy.components", 1)
+        return issues
     }
 }
