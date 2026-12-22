@@ -25,3 +25,18 @@ fn shared_invalid_component_fixture_is_rejected_semantically() {
             && issue.message == "Unknown component type."
     }));
 }
+
+#[test]
+fn signed_numeric_values_reach_validation_instead_of_failing_deserialization() {
+    let negative_columns = VALID.replace("\"columns\": 4", "\"columns\": -1");
+    let document: PresetDocument = serde_json::from_str(&negative_columns).unwrap();
+    assert!(validate_preset(&document)
+        .iter()
+        .any(|issue| issue.path.ends_with(".columns")));
+
+    let negative_padding = VALID.replace("\"top\": 12", "\"top\": -1");
+    let document: PresetDocument = serde_json::from_str(&negative_padding).unwrap();
+    assert!(validate_preset(&document)
+        .iter()
+        .any(|issue| issue.path == "$.layout_hierarchy.padding"));
+}
