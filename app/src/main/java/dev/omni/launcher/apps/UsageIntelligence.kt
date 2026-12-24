@@ -69,25 +69,48 @@ object UsageIntelligence {
         largeCount: Int = 2,
         mediumCount: Int = 4
     ): List<RankedLaunchableApp> {
-        val ranked = apps.mapIndexed { index, app ->
-            val signal = usage[app.packageName]
+        val rankedPackages = rankPackages(
+            apps.map { it.packageName }, usage, nowEpochMillis, largeCount, mediumCount
+        ).associateBy { it.packageName }
+        return apps.mapNotNull { app ->
+            rankedPackages[app.packageName]?.let { RankedLaunchableApp(app, it.score, it.tileSize) }
+        }.sortedBy { rankedPackages[it.app.packageName]?.let { rank -> rank.rank } ?: Int.MAX_VALUE }
+    }
+
+    data class RankedPackage(
+        val packageName: String,
+        val rank: Int,
+        val score: Double,
+        val tileSize: AdaptiveTileSize
+    )
+
+    /** Pure ranking API used by tests and the Rust parity boundary. */
+    fun rankPackages(
+        packages: List<String>,
+        usage: Map<String, AppUsageSignal>,
+        nowEpochMillis: Long,
+        largeCount: Int = 2,
+        mediumCount: Int = 4
+    ): List<RankedPackage> {
+        val ranked = packages.mapIndexed { index, packageName ->
+            val signal = usage[packageName]
             val usageMinutes = (signal?.foregroundMillis ?: 0L).coerceAtLeast(0L) / 60_000.0
             val age = (nowEpochMillis - (signal?.lastUsedEpochMillis ?: 0L)).coerceAtLeast(0L)
             val recency = if (signal == null) 0.0 else Math.pow(2.0, -age / RECENCY_HALF_LIFE_MILLIS)
             val score = kotlin.math.ln1p(usageMinutes) * USAGE_WEIGHT +
                 recency * RECENCY_WEIGHT +
                 if (signal?.pinned == true) 1_000_000.0 else 0.0
-            Triple(index, app, score)
-        }.sortedWith(compareByDescending<Triple<Int, LaunchableApp, Double>> { it.third }.thenBy { it.first })
+            Triple(index, packageName, score)
+        }.sortedWith(compareByDescending<Triple<Int, String, Double>> { it.third }.thenBy { it.first })
 
-        return ranked.mapIndexed { rank, (_, app, score) ->
+        return ranked.mapIndexed { rank, (_, packageName, score) ->
             val size = when {
                 usage.isEmpty() -> AdaptiveTileSize.SMALL
                 rank < largeCount -> AdaptiveTileSize.LARGE
                 rank < largeCount + mediumCount -> AdaptiveTileSize.MEDIUM
                 else -> AdaptiveTileSize.SMALL
             }
-            RankedLaunchableApp(app, score, size)
+            RankedPackage(packageName, rank, score, size)
         }
     }
 }
