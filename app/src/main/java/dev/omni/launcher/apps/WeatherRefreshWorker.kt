@@ -5,6 +5,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -22,8 +24,7 @@ class WeatherRefreshWorker(context: Context, params: WorkerParameters) : Corouti
         runCatching { CurrencyRates.fetchDisplayedRates() }
             .onSuccess { rates ->
                 weatherPrefs.edit()
-                    .putString(KEY_CURRENCY_RATES, Json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(),
-                        kotlinx.serialization.json.buildJsonObject { rates.forEach { (code, rate) -> put(code, kotlinx.serialization.json.JsonPrimitive(rate)) } }))
+                    .putString(KEY_CURRENCY_RATES, kotlinx.serialization.json.buildJsonObject { rates.forEach { (code, rate) -> put(code, kotlinx.serialization.json.JsonPrimitive(rate)) } }.toString())
                     .putLong(KEY_CURRENCY_UPDATED, System.currentTimeMillis())
                     .apply()
             }.onFailure { failed = true }
@@ -61,9 +62,10 @@ class WeatherRefreshWorker(context: Context, params: WorkerParameters) : Corouti
             val request = PeriodicWorkRequestBuilder<WeatherRefreshWorker>(1, TimeUnit.HOURS)
                 .setConstraints(constraints)
                 .build()
-            WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
-                UNIQUE_WORK, ExistingPeriodicWorkPolicy.UPDATE, request
-            )
+            val manager = WorkManager.getInstance(context.applicationContext)
+            manager.enqueueUniqueWork("omni_dashboard_refresh_now", ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<WeatherRefreshWorker>().setConstraints(constraints).build())
+            manager.enqueueUniquePeriodicWork(UNIQUE_WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
 
         fun cancel(context: Context) {
