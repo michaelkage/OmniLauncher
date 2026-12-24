@@ -582,6 +582,7 @@ private fun OmniHome(
                                 "clock_widget" to "Clock",
                                 "date_widget" to "Date",
                                 "currency_widget" to "Currency rates",
+                                "expense_widget" to "Expense tracker",
                                 "grid" to "App grid",
                                 "list" to "App list",
                                 "dock" to "Dock",
