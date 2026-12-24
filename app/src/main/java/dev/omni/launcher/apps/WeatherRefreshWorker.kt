@@ -11,6 +11,9 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -21,25 +24,35 @@ class WeatherRefreshWorker(context: Context, params: WorkerParameters) : Corouti
         var failed = false
 
         // Dashboard network data is refreshed in one persistent, connectivity-constrained job.
-        runCatching { CurrencyRates.fetchDisplayedRates() }
-            .onSuccess { rates ->
-                weatherPrefs.edit()
-                    .putString(KEY_CURRENCY_RATES, kotlinx.serialization.json.buildJsonObject { rates.forEach { (code, rate) -> put(code, kotlinx.serialization.json.JsonPrimitive(rate)) } }.toString())
-                    .putLong(KEY_CURRENCY_UPDATED, System.currentTimeMillis())
-                    .apply()
-            }.onFailure { failed = true }
+        try {
+            val rates = withContext(Dispatchers.IO) { CurrencyRates.fetchDisplayedRates() }
+            weatherPrefs.edit()
+                .putString(KEY_CURRENCY_RATES, kotlinx.serialization.json.buildJsonObject {
+                    rates.forEach { (code, rate) -> put(code, kotlinx.serialization.json.JsonPrimitive(rate)) }
+                }.toString())
+                .putLong(KEY_CURRENCY_UPDATED, System.currentTimeMillis())
+                .apply()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            failed = true
+        }
 
         val lat = weatherPrefs.getString(KEY_LAT, null)?.toDoubleOrNull()
         val lon = weatherPrefs.getString(KEY_LON, null)?.toDoubleOrNull()
         if (lat != null && lon != null && (weatherPrefs.getString(KEY_LOCATION_MODE, "city") != "device" || WeatherLocation.hasPermission(applicationContext))) {
-            runCatching { WeatherService.fetch(lat, lon) }
-                .onSuccess { weather ->
-                    weatherPrefs.edit()
-                        .putString(KEY_WEATHER_TEMP, weather.temperatureC.toString())
-                        .putString(KEY_WEATHER_CODE, weather.description)
-                        .putLong(KEY_WEATHER_UPDATED, System.currentTimeMillis())
-                        .apply()
-                }.onFailure { failed = true }
+            try {
+                val weather = withContext(Dispatchers.IO) { WeatherService.fetch(lat, lon) }
+                weatherPrefs.edit()
+                    .putString(KEY_WEATHER_TEMP, weather.temperatureC.toString())
+                    .putString(KEY_WEATHER_CODE, weather.description)
+                    .putLong(KEY_WEATHER_UPDATED, System.currentTimeMillis())
+                    .apply()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failed = true
+            }
         }
         return if (failed) Result.retry() else Result.success()
     }
@@ -61,6 +74,7 @@ class WeatherRefreshWorker(context: Context, params: WorkerParameters) : Corouti
             val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val request = PeriodicWorkRequestBuilder<WeatherRefreshWorker>(1, TimeUnit.HOURS)
                 .setConstraints(constraints)
+                .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
             val manager = WorkManager.getInstance(context.applicationContext)
             manager.enqueueUniqueWork("omni_dashboard_refresh_now", ExistingWorkPolicy.KEEP,
