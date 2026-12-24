@@ -1,6 +1,9 @@
 package dev.omni.launcher.apps
 
-import org.json.JSONObject
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -32,11 +35,13 @@ object CurrencyRates {
     }
 
     internal fun parseDisplayedRates(payload: String): Map<String, Double> {
-        val root = JSONObject(payload)
-        check(root.optString("result") == "success") { "Currency service did not return rates." }
-        val rates = root.getJSONObject("rates")
+        val root = Json.parseToJsonElement(payload).jsonObject
+        check(root["result"]?.jsonPrimitive?.content == "success") {
+            "Currency service did not return rates."
+        }
+        val rates = root.getValue("rates").jsonObject
         return displayedCurrencies.mapNotNull { code ->
-            if (rates.has(code)) code to rates.getDouble(code) else null
+            rates[code]?.let { code to it.jsonPrimitive.double }
         }.toMap()
     }
 }
