@@ -11,7 +11,7 @@ fn shared_valid_fixture_decodes_and_validates() {
     assert_eq!(document.layout_hierarchy.components.len(), 3);
     assert_eq!(document.layout_hierarchy.components[1].kind, "date_widget");
     assert_eq!(
-        document.layout_hierarchy.components[1].children[0].kind,
+        document.layout_hierarchy.components[2].children[0].kind,
         "grid"
     );
     assert!(!document.layout_hierarchy.components[1].children[0].show_search);
