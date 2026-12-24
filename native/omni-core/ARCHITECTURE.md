@@ -27,7 +27,7 @@ Implemented in `intelligence.rs`:
 - Exposes reset-window arithmetic while requiring the platform adapter to compute the local-time 04:00 boundary.
 - Tests ordering, tile allocation, pinned priority and reset-boundary behavior.
 
-Android remains responsible for Usage Access consent, timezone-aware reset calculation, hourly scheduling, and collecting package usage. The app must function normally when Usage Access is denied; ranking then falls back to the user's chosen/default order. Usage data is sensitive: collect only what the feature needs, keep it local, expose a clear off switch, and do not transmit it.
+Android remains responsible for Usage Access consent, timezone-aware reset calculation, hourly in-process refresh, and collecting package usage. The app must function normally when Usage Access is denied; ranking then falls back to the user's chosen/default order. Usage data is sensitive: collect only what the feature needs, keep it local, expose a clear off switch, and do not transmit it.
 
 ## Platform boundary
 
@@ -68,4 +68,12 @@ Kotlin/Rust parity fixtures, Rust fmt/tests/Clippy, Android tests and debug APK 
 
 Implemented: typed domain models, validation, search, nested layout operations, theme/archive codecs, validation C ABI, deterministic Rust adaptive ranking/tile allocation, Criterion baseline, and shared schema fixtures. The Android app now has an optional Usage Access adapter, local 04:00 usage-window collection, hourly in-process refresh, post-settings refresh, a persisted adaptive-tiles switch, adaptive grid ranking, large/medium/small bento tile sizing, and usage-duration labels on large tiles. A safe allowlisted action registry opens system alarms and calendar apps; the clock and new date component are interactive. The bundled presets include date components, and a new Adaptive Bento preset demonstrates the adaptive grid. Missing permission/data falls back to the existing app order and compact tiles; explicit alphabetical preset ordering is preserved.
 
-Implemented on Android: persistent app pin management, an hourly-polled USD exchange-rate tile, a local-only monthly NGN expense logger with quick entry, and a Google web-search component, and a configurable double-tap action on the home-screen logo (no-op, toggle adaptive tiles, open Google, or open Android settings). The currency endpoint may publish rates less frequently than the hourly poll.\n\nNot implemented: configurable tile counts/weights, persistent/background refresh scheduling, weather, swipe gesture/action matrix, JNI/NDK/Gradle integration, Kotlin native wrapper, device-level native tests, or production Rust routing. These remain explicit milestones.
+Implemented on Android:
+- Persistent app pin management, a local-only monthly NGN expense logger, Google web search, and configurable double-tap logo actions (no-op, toggle adaptive tiles, open Google, or open Android settings).
+- Weather tile with explicit device-location permission consent, a manual-city geocoding fallback that requires no location permission, recent-location recovery, permission-revocation checks, and visible refresh timestamps. Device location is requested only while the user has selected device mode; no background-location permission is requested.
+- Persistent dashboard refresh through WorkManager: a connectivity-constrained immediate refresh plus unique hourly periodic work for weather and USD-based currency rates. Successful data sources are cached independently in local preferences; a failure in either source requests retry. The currency endpoint may publish rates less frequently than the hourly poll.
+- Weather and currency tiles read their local cache while the launcher is open. Weather/currency network requests run on IO dispatchers, and coroutine cancellation is propagated.
+
+The local expense log does not need a periodic worker; its UI updates when entries are added. Clock/date are derived from the device clock. Usage intelligence remains local and refreshes in-process rather than adding a separate persistent background collector.
+
+Not implemented: configurable tile counts/weights, swipe gesture/action matrix, JNI/NDK/Gradle integration, Kotlin native wrapper, device-level native tests, and production Rust routing. These remain explicit milestones.
