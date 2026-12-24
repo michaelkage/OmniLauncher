@@ -462,16 +462,15 @@ private fun ListRenderer(component: LayoutComponent, apps: List<LaunchableApp>) 
 @Composable
 private fun GridRenderer(component: LayoutComponent, apps: List<LaunchableApp>, usage: Map<String, AppUsageSignal>) {
     var query by remember { mutableStateOf("") }
-    val rankedApps = remember(apps, component.filter, component.maxVisibleItems, query, usage) {
-        val filtered = filteredApps(component, apps, query)
+    val filtered = remember(apps, component.filter, component.maxVisibleItems, query) {
+        filteredApps(component, apps, query)
+    }
+    val rankedApps = remember(filtered, usage) {
         if (usage.isEmpty()) emptyList() else UsageIntelligence.rank(filtered, usage)
     }
-    val visible = remember(apps, component.filter, component.maxVisibleItems, query, usage, component.behavior) {
-        val filtered = filteredApps(component, apps, query)
-        when {
-            usage.isEmpty() || component.behavior == "alphabetical" -> filtered
-            else -> rankedApps.map { it.app }
-        }
+    val visible = remember(filtered, rankedApps, usage.isEmpty(), component.behavior) {
+        if (usage.isEmpty() || component.behavior == "alphabetical") filtered
+        else rankedApps.map { it.app }
     }
     val adaptiveTiles = remember(rankedApps) {
         rankedApps.associate { it.app.packageName to it.tileSize }
@@ -538,7 +537,7 @@ private fun StackRenderer(component: LayoutComponent, apps: List<LaunchableApp>,
 @Composable
 private fun AppRow(app: LaunchableApp, showLabel: Boolean) {
     val context = LocalContext.current
-    val iconBitmap = remember(app.icon) { app.icon.toBitmap(96, 96).asImageBitmap() }
+    val iconBitmap = remember(app.icon) { AppIconCache.bitmap(app.icon) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
