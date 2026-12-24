@@ -48,6 +48,7 @@ import dev.omni.launcher.apps.AppUsageSignal
 import dev.omni.launcher.apps.UsageIntelligence
 import dev.omni.launcher.apps.AdaptiveTileSize
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
@@ -56,6 +57,7 @@ private typealias ComponentRenderer = @Composable (LayoutComponent, List<Launcha
 object ComponentRegistry {
     private val renderers: Map<String, ComponentRenderer> = mapOf(
         "clock_widget" to { component, _, _ -> ClockRenderer(component) },
+        "date_widget" to { _, _, _ -> DateRenderer() },
         "app_list_container" to { component, apps, _ -> ListRenderer(component, apps) },
         "list" to { component, apps, _ -> ListRenderer(component, apps) },
         "grid" to { component, apps, usage -> GridRenderer(component, apps, usage) },
@@ -78,6 +80,7 @@ object ComponentRegistry {
 
 @Composable
 private fun ClockRenderer(component: LayoutComponent) {
+    val context = LocalContext.current
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -94,6 +97,7 @@ private fun ClockRenderer(component: LayoutComponent) {
     val editorial = component.style == "editorial_24h"
     Text(
         text = now.format(DateTimeFormatter.ofPattern(pattern)),
+        modifier = Modifier.clickable { LauncherActionRegistry.perform(context, "open_alarms") },
         fontSize = when {
             digital -> 42.sp
             editorial -> 56.sp
@@ -109,6 +113,24 @@ private fun ClockRenderer(component: LayoutComponent) {
         color = MaterialTheme.colorScheme.onBackground
     )
     Spacer(Modifier.height(24.dp))
+}
+
+@Composable
+private fun DateRenderer() {
+    val context = LocalContext.current
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            today = LocalDate.now()
+            delay(60_000)
+        }
+    }
+    Text(
+        text = today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d")),
+        modifier = Modifier.clickable { LauncherActionRegistry.perform(context, "open_calendar") },
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable
