@@ -155,143 +155,39 @@ private fun DateRenderer() {
 @Composable
 private fun CurrencyRenderer() {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(WeatherRefreshWorker.PREFS, android.content.Context.MODE_PRIVATE) }
     var rates by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
-    var unavailable by remember { mutableStateOf(false) }
+    var updatedAt by remember { mutableStateOf(0L) }
     LaunchedEffect(Unit) {
+        WeatherRefreshWorker.schedule(context)
         while (true) {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { CurrencyRates.fetchDisplayedRates() }
-            }
-            result.onSuccess {
-                rates = it
-                unavailable = it.isEmpty()
-            }.onFailure {
-                unavailable = rates.isEmpty()
-            }
-            delay(60L * 60L * 1_000L)
+            val raw = prefs.getString(WeatherRefreshWorker.KEY_CURRENCY_RATES, null)
+            rates = runCatching {
+                if (raw.isNullOrBlank()) emptyMap() else kotlinx.serialization.json.Json.parseToJsonElement(raw).jsonObject.mapValues { it.value.jsonPrimitive.content.toDouble() }
+            }.getOrDefault(emptyMap())
+            updatedAt = prefs.getLong(WeatherRefreshWorker.KEY_CURRENCY_UPDATED, 0L)
+            delay(30_000L)
         }
     }
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=1+USD+to+NGN")))
-        }
-    ) {
+    Card(modifier = Modifier.fillMaxWidth().clickable {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=1+USD+to+NGN")))
+    }) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("USD exchange rates", style = MaterialTheme.typography.titleMedium)
-            if (rates.isEmpty()) {
-                Text(
-                    if (unavailable) "Rates unavailable · tap to open live converter" else "Loading rates…",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+            if (rates.isEmpty()) Text("Rates loading · tap for converter", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     rates.forEach { (code, rate) ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                java.text.NumberFormat.getNumberInstance().format(rate),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Text(java.text.NumberFormat.getNumberInstance().format(rate), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
-                Text("1 USD · checked hourly · tap for converter", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-
-@Composable
-private fun WeatherRenderer() {
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences(WeatherRefreshWorker.PREFS, android.content.Context.MODE_PRIVATE) }
-    var consentDialog by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("Location is off · tap to choose") }
-    var temperature by remember { mutableStateOf(prefs.getString(WeatherRefreshWorker.KEY_WEATHER_TEMP, null)) }
-    var description by remember { mutableStateOf(prefs.getString(WeatherRefreshWorker.KEY_WEATHER_CODE, null)) }
-    var updatedAt by remember { mutableStateOf(prefs.getLong(WeatherRefreshWorker.KEY_WEATHER_UPDATED, 0L)) }
-
-    fun refreshNow() {
-        val lat = prefs.getString(WeatherRefreshWorker.KEY_LAT, null)?.toDoubleOrNull() ?: return
-        val lon = prefs.getString(WeatherRefreshWorker.KEY_LON, null)?.toDoubleOrNull() ?: return
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            val result = runCatching { WeatherService.fetch(lat, lon) }
-            withContext(Dispatchers.Main) {
-                result.onSuccess {
-                    temperature = it.temperatureC.toString()
-                    description = it.description
-                    updatedAt = System.currentTimeMillis()
-                    status = "Updated just now"
-                    prefs.edit().putString(WeatherRefreshWorker.KEY_WEATHER_TEMP, temperature)
-                        .putString(WeatherRefreshWorker.KEY_WEATHER_CODE, description)
-                        .putLong(WeatherRefreshWorker.KEY_WEATHER_UPDATED, updatedAt).apply()
-                }.onFailure { status = "Weather unavailable · retry later" }
-            }
-        }
-    }
-
-    val locationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        ) {
-            val saved = WeatherLocation.saveCurrentLocationIfPermitted(context)
-            if (saved) {
-                prefs.edit().putBoolean("location_consent", true).apply()
-                WeatherRefreshWorker.schedule(context)
-                status = "Location enabled · refreshing"
-                refreshNow()
-            } else status = "Location granted · waiting for a location fix"
-        } else status = "Location permission not granted"
-    }
-
-    LaunchedEffect(Unit) {
-        val consented = prefs.getBoolean("location_consent", false)
-        val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (consented && hasPermission) {
-            WeatherRefreshWorker.schedule(context)
-            refreshNow()
-        }
-    }
-
-    Card(modifier = Modifier.fillMaxWidth().clickable {
-        if (prefs.getBoolean("location_consent", false)) refreshNow() else consentDialog = true
-    }) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Weather", style = MaterialTheme.typography.titleMedium)
-            if (temperature != null && description != null) {
-                Text("${temperature!!.toDoubleOrNull()?.let { "%.0f".format(it) } ?: temperature}°C · $description",
-                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(if (updatedAt > 0L) "Updated ${java.text.DateFormat.getTimeInstance().format(java.util.Date(updatedAt))}" else status,
+                Text("1 USD · background refresh · " + if (updatedAt > 0L) java.text.DateFormat.getTimeInstance().format(java.util.Date(updatedAt)) else "waiting",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Tap to enable location-based weather", style = MaterialTheme.typography.labelSmall)
             }
         }
-    }
-    if (consentDialog) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { consentDialog = false },
-            title = { Text("Enable location-based weather?") },
-            text = { Text("Omni will use your device's approximate or precise location only to fetch local weather. Your coordinates are sent to Open-Meteo to retrieve the forecast and are also saved on this device for hourly background refresh. You can revoke access in Android Settings.") },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    consentDialog = false
-                    locationPermission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
-                }) { Text("Allow location") }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { consentDialog = false }) { Text("Not now") }
-            }
-        )
     }
 }
 
