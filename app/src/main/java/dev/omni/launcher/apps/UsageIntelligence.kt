@@ -4,8 +4,6 @@ import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Process
-import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZonedDateTime
 
 data class AppUsageSignal(
@@ -51,15 +49,15 @@ object UsageIntelligence {
             start.toInstant().toEpochMilli(),
             now.toInstant().toEpochMilli()
         ).orEmpty()
-            .asSequence()
-            .filter { it.totalTimeInForeground > 0L || it.lastTimeUsed > 0L }
-            .associate { stat ->
-                stat.packageName to AppUsageSignal(
-                    packageName = stat.packageName,
-                    foregroundMillis = stat.totalTimeInForeground,
-                    lastUsedEpochMillis = stat.lastTimeUsed
+            .groupBy { it.packageName }
+            .mapValues { (packageName, buckets) ->
+                AppUsageSignal(
+                    packageName = packageName,
+                    foregroundMillis = buckets.sumOf { it.totalTimeInForeground },
+                    lastUsedEpochMillis = buckets.maxOfOrNull { it.lastTimeUsed } ?: 0L
                 )
             }
+            .filterValues { it.foregroundMillis > 0L || it.lastUsedEpochMillis > 0L }
     }
 
     fun rank(
