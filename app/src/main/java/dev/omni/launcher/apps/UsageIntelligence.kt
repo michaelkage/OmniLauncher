@@ -103,7 +103,7 @@ object UsageIntelligence {
 
         return ranked.mapIndexed { rank, (_, packageName, score) ->
             val size = when {
-                usage.isEmpty() -> AdaptiveTileSize.SMALL
+                usage.isEmpty() || packageName !in usage -> AdaptiveTileSize.SMALL
                 rank < largeCount -> AdaptiveTileSize.LARGE
                 rank < largeCount + mediumCount -> AdaptiveTileSize.MEDIUM
                 else -> AdaptiveTileSize.SMALL
