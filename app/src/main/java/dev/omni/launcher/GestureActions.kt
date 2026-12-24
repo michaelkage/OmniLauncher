@@ -12,8 +12,8 @@ internal fun resolveHorizontalSwipeAction(
 ): String? {
     if (!distancePx.isFinite() || !thresholdPx.isFinite() || thresholdPx <= 0f) return null
     return when {
-        distancePx <= -thresholdPx -> swipeLeftAction
-        distancePx >= thresholdPx -> swipeRightAction
+        distancePx <= -thresholdPx -> sanitizeGestureAction(swipeLeftAction)
+        distancePx >= thresholdPx -> sanitizeGestureAction(swipeRightAction)
         else -> null
     }
 }
