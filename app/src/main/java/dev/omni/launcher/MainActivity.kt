@@ -230,6 +230,19 @@ private fun OmniHome(
         }
     }
 
+    val usageAccessLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        scope.launch {
+            val hasAccess = withContext(Dispatchers.IO) { UsageIntelligence.hasUsageAccess(context) }
+            val snapshot = withContext(Dispatchers.IO) {
+                if (hasAccess) UsageIntelligence.readToday(context) else emptyMap()
+            }
+            usageAccessEnabled = hasAccess
+            usageSignals = snapshot
+        }
+    }
+
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
@@ -449,7 +462,7 @@ private fun OmniHome(
                         text = { Text(if (usageAccessEnabled) "Adaptive tiles · enabled" else "Enable adaptive app tiles") },
                         onClick = {
                             moreMenuOpen = false
-                            context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                            usageAccessLauncher.launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                         }
                     )
                     DropdownMenuItem(
