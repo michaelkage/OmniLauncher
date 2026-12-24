@@ -8,7 +8,8 @@ const INVALID_COMPONENT: &str =
 fn shared_valid_fixture_decodes_and_validates() {
     let document: PresetDocument = serde_json::from_str(VALID).unwrap();
     assert!(validate_preset(&document).is_empty());
-    assert_eq!(document.layout_hierarchy.components.len(), 2);
+    assert_eq!(document.layout_hierarchy.components.len(), 3);
+    assert_eq!(document.layout_hierarchy.components[1].kind, "date_widget");
     assert_eq!(
         document.layout_hierarchy.components[1].children[0].kind,
         "grid"
