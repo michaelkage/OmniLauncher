@@ -389,7 +389,6 @@ private fun OmniHome(
             )
         }
         refreshApps()
-        installedThemePacks = withContext(Dispatchers.IO) { runCatching { themePackRepository.list().map { themePackRepository.load(it.id) } }.getOrDefault(emptyList()) }
     }
 
     LaunchedEffect(Unit) {
