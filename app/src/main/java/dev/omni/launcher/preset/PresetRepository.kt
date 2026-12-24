@@ -31,6 +31,7 @@ class PresetRepository(context: Context) {
     val bundledPresets = listOf(
         PresetChoice("minimal-wave", "Minimal Wave", "presets/minimal-wave.json"),
         PresetChoice("pixel-grid", "Pixel Grid", "presets/pixel-grid.json"),
+        PresetChoice("adaptive-bento", "Adaptive Bento", "presets/adaptive-bento.json"),
         PresetChoice("smart-stack", "Smart Stack", "presets/smart-stack.json")
     )
 
