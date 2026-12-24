@@ -102,7 +102,7 @@ pub fn validate_with_limits(
 
             if !matches!(
                 component.kind.as_str(),
-                "clock_widget" | "app_list_container" | "list" | "grid" | "dock" | "stack"
+                "clock_widget" | "date_widget" | "app_list_container" | "list" | "grid" | "dock" | "stack"
             ) {
                 add(
                     issues,
