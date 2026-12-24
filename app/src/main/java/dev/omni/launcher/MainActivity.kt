@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -164,6 +165,8 @@ private fun OmniHome(
     var pinManagerOpen by remember { mutableStateOf(false) }
     var gestureSettingsOpen by remember { mutableStateOf(false) }
     var doubleTapAction by remember { mutableStateOf(preferences.getString("double_tap_action", "none") ?: "none") }
+    var swipeLeftAction by remember { mutableStateOf(preferences.getString("swipe_left_action", "none") ?: "none") }
+    var swipeRightAction by remember { mutableStateOf(preferences.getString("swipe_right_action", "none") ?: "none") }
     var error by remember { mutableStateOf<String?>(null) }
     var presetMenuOpen by remember { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
@@ -223,6 +226,24 @@ private fun OmniHome(
             val result = withContext(Dispatchers.IO) { repository.savedPresetIds() }
             if (savedPresetIndexGeneration == requestGeneration) {
                 savedPresetIds = result
+            }
+        }
+    }
+
+    fun performGestureAction(action: String) {
+        when (action) {
+            "open_search" -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
+            "open_settings" -> context.startActivity(Intent(Settings.ACTION_SETTINGS))
+            "toggle_adaptive_tiles" -> {
+                adaptiveTilesEnabled = !adaptiveTilesEnabled
+                preferences.edit().putBoolean("adaptive_tiles_enabled", adaptiveTilesEnabled).apply()
+            }
+            "next_preset" -> {
+                val choices = repository.bundledPresets
+                if (choices.isNotEmpty()) {
+                    val currentIndex = choices.indexOfFirst { it.id == selectedPresetId }.coerceAtLeast(-1)
+                    selectPreset(choices[(currentIndex + 1) % choices.size].id)
+                }
             }
         }
     }
@@ -536,7 +557,21 @@ private fun OmniHome(
             Text("No valid preset is active. Choose another preset or inspect the validation error.")
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().pointerInput(swipeLeftAction, swipeRightAction) {
+                    var distance = 0f
+                    detectHorizontalDragGestures(
+                        onHorizontalDrag = { change, dragAmount ->
+                            distance += dragAmount
+                            change.consume()
+                        },
+                        onDragEnd = {
+                            if (distance <= -72.dp.toPx()) performGestureAction(swipeLeftAction)
+                            else if (distance >= 72.dp.toPx()) performGestureAction(swipeRightAction)
+                            distance = 0f
+                        },
+                        onDragCancel = { distance = 0f }
+                    )
+                },
                 contentPadding = PaddingValues(
                     start = document.layout.padding.left.dp,
                     top = document.layout.padding.top.dp,
@@ -587,6 +622,45 @@ private fun OmniHome(
                                 }
                             )
                             Text(label, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    Text("Swipe horizontally across the app area")
+                    listOf(
+                        "none" to "Do nothing",
+                        "open_search" to "Open Google",
+                        "open_settings" to "Open Android settings",
+                        "toggle_adaptive_tiles" to "Toggle adaptive tiles",
+                        "next_preset" to "Cycle to next preset"
+                    ).forEach { (value, label) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Swipe left", style = MaterialTheme.typography.labelMedium)
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                androidx.compose.material3.RadioButton(
+                                    selected = swipeLeftAction == value,
+                                    onClick = {
+                                        swipeLeftAction = value
+                                        preferences.edit().putString("swipe_left_action", value).apply()
+                                    }
+                                )
+                                Text(label, modifier = Modifier.clickable {
+                                    swipeLeftAction = value
+                                    preferences.edit().putString("swipe_left_action", value).apply()
+                                })
+                            }
+                            Text("Swipe right", style = MaterialTheme.typography.labelMedium)
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                androidx.compose.material3.RadioButton(
+                                    selected = swipeRightAction == value,
+                                    onClick = {
+                                        swipeRightAction = value
+                                        preferences.edit().putString("swipe_right_action", value).apply()
+                                    }
+                                )
+                                Text(label, modifier = Modifier.clickable {
+                                    swipeRightAction = value
+                                    preferences.edit().putString("swipe_right_action", value).apply()
+                                })
+                            }
                         }
                     }
                 }
