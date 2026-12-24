@@ -43,7 +43,7 @@ object UsageIntelligence {
     fun readToday(context: Context, now: ZonedDateTime = ZonedDateTime.now()): Map<String, AppUsageSignal> {
         if (!hasUsageAccess(context)) return emptyMap()
         val zone = now.zone
-        val todayReset = LocalDate.now(zone).atTime(RESET_HOUR, 0).atZone(zone)
+        val todayReset = now.toLocalDate().atTime(RESET_HOUR, 0).atZone(zone)
         val start = if (now.isBefore(todayReset)) todayReset.minusDays(1) else todayReset
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         return manager.queryUsageStats(
