@@ -14,7 +14,7 @@ fn shared_valid_fixture_decodes_and_validates() {
         document.layout_hierarchy.components[2].children[0].kind,
         "grid"
     );
-    assert!(!document.layout_hierarchy.components[1].children[0].show_search);
+    assert!(!document.layout_hierarchy.components[2].children[0].show_search);
 }
 
 #[test]
