@@ -1,5 +1,6 @@
 pub mod archive;
 pub mod ffi;
+pub mod intelligence;
 pub mod layout;
 pub mod model;
 pub mod search;
