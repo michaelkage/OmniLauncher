@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -40,6 +41,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import dev.omni.launcher.apps.LaunchableApp
+import dev.omni.launcher.apps.AppUsageSignal
+import dev.omni.launcher.apps.UsageIntelligence
+import dev.omni.launcher.apps.AdaptiveTileSize
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -51,7 +55,7 @@ object ComponentRegistry {
         "clock_widget" to { component, _ -> ClockRenderer(component) },
         "app_list_container" to { component, apps -> ListRenderer(component, apps) },
         "list" to { component, apps -> ListRenderer(component, apps) },
-        "grid" to { component, apps -> GridRenderer(component, apps) },
+        "grid" to { component, apps -> GridRenderer(component, apps, usage) },
         "dock" to { component, apps -> DockRenderer(component, apps) },
         "stack" to { component, apps -> StackRenderer(component, apps) }
     )
@@ -59,7 +63,7 @@ object ComponentRegistry {
     val registeredTypes: Set<String> get() = renderers.keys
 
     @Composable
-    fun Render(component: LayoutComponent, apps: List<LaunchableApp>) {
+    fun Render(component: LayoutComponent, apps: List<LaunchableApp>, usage: Map<String, AppUsageSignal> = emptyMap()) {
         val renderer = renderers[component.type]
         if (renderer == null) {
             Text("Unsupported component: ${component.type}", color = MaterialTheme.colorScheme.error)
@@ -107,8 +111,13 @@ private fun ClockRenderer(component: LayoutComponent) {
 @Composable
 private fun ListRenderer(component: LayoutComponent, apps: List<LaunchableApp>) {
     var query by remember { mutableStateOf("") }
-    val visible = remember(apps, component.filter, component.maxVisibleItems, query) {
-        filteredApps(component, apps, query)
+    val visible = remember(apps, component.filter, component.maxVisibleItems, query, usage) {
+        val filtered = filteredApps(component, apps, query)
+        if (usage.isEmpty()) filtered else UsageIntelligence.rank(filtered, usage).map { it.app }
+    }
+    val adaptiveTiles = remember(visible, usage) {
+        if (usage.isEmpty()) emptyMap() else UsageIntelligence.rank(visible, usage)
+            .associate { it.app.packageName to it.tileSize }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (component.showSearch) {
@@ -130,7 +139,7 @@ private fun ListRenderer(component: LayoutComponent, apps: List<LaunchableApp>) 
 }
 
 @Composable
-private fun GridRenderer(component: LayoutComponent, apps: List<LaunchableApp>) {
+private fun GridRenderer(component: LayoutComponent, apps: List<LaunchableApp>, usage: Map<String, AppUsageSignal>) {
     var query by remember { mutableStateOf("") }
     val visible = remember(apps, component.filter, component.maxVisibleItems, query) {
         filteredApps(component, apps, query)
@@ -148,8 +157,15 @@ private fun GridRenderer(component: LayoutComponent, apps: List<LaunchableApp>) 
                 verticalArrangement = Arrangement.spacedBy(component.spacing.dp),
                 horizontalArrangement = Arrangement.spacedBy(component.spacing.dp)
             ) {
-                gridItems(visible, key = { it.packageName + "/" + it.activityName }) { app ->
-                    AppTile(app, component.showLabels)
+                gridItems(
+                    visible,
+                    key = { it.packageName + "/" + it.activityName },
+                    span = { app ->
+                        if (adaptiveTiles[app.packageName] == AdaptiveTileSize.SMALL) GridItemSpan(1)
+                        else GridItemSpan(2)
+                    }
+                ) { app ->
+                    AppTile(app, component.showLabels, adaptiveTiles[app.packageName] ?: AdaptiveTileSize.SMALL)
                 }
             }
         }
@@ -214,20 +230,31 @@ private fun AppRow(app: LaunchableApp, showLabel: Boolean) {
 }
 
 @Composable
-private fun AppTile(app: LaunchableApp, showLabel: Boolean) {
+private fun AppTile(app: LaunchableApp, showLabel: Boolean, tileSize: AdaptiveTileSize = AdaptiveTileSize.SMALL) {
     val context = LocalContext.current
     val iconBitmap = remember(app.icon) { app.icon.toBitmap(96, 96).asImageBitmap() }
     Column(
         modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = when (tileSize) {
+                AdaptiveTileSize.LARGE -> 132.dp
+                AdaptiveTileSize.MEDIUM -> 84.dp
+                AdaptiveTileSize.SMALL -> 64.dp
+            })
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp))
             .clickable(role = Role.Button) { context.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.componentName)) }
-            .padding(6.dp),
+            .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         androidx.compose.foundation.Image(
             bitmap = iconBitmap,
             contentDescription = if (showLabel) null else app.label,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(when (tileSize) {
+                AdaptiveTileSize.LARGE -> 56.dp
+                AdaptiveTileSize.MEDIUM -> 48.dp
+                AdaptiveTileSize.SMALL -> 40.dp
+            })
         )
         if (showLabel) {
             Text(
