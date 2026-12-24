@@ -26,6 +26,14 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import dev.omni.launcher.apps.WeatherLocation
+import dev.omni.launcher.apps.WeatherRefreshWorker
+import dev.omni.launcher.apps.WeatherService
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,6 +72,7 @@ object ComponentRegistry {
     private val renderers: Map<String, ComponentRenderer> = mapOf(
         "clock_widget" to { component, _, _ -> ClockRenderer(component) },
         "date_widget" to { _, _, _ -> DateRenderer() },
+        "weather_widget" to { _, _, _ -> WeatherRenderer() },
         "currency_widget" to { _, _, _ -> CurrencyRenderer() },
         "expense_widget" to { _, _, _ -> ExpenseRenderer() },
         "search_widget" to { _, _, _ -> SearchRenderer() },
@@ -192,6 +201,96 @@ private fun CurrencyRenderer() {
                 Text("1 USD · checked hourly · tap for converter", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+
+@Composable
+private fun WeatherRenderer() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(WeatherRefreshWorker.PREFS, android.content.Context.MODE_PRIVATE) }
+    var consentDialog by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Location is off · tap to choose") }
+    var temperature by remember { mutableStateOf(prefs.getString(WeatherRefreshWorker.KEY_WEATHER_TEMP, null)) }
+    var description by remember { mutableStateOf(prefs.getString(WeatherRefreshWorker.KEY_WEATHER_CODE, null)) }
+    var updatedAt by remember { mutableStateOf(prefs.getLong(WeatherRefreshWorker.KEY_WEATHER_UPDATED, 0L)) }
+
+    fun refreshNow() {
+        val lat = prefs.getString(WeatherRefreshWorker.KEY_LAT, null)?.toDoubleOrNull() ?: return
+        val lon = prefs.getString(WeatherRefreshWorker.KEY_LON, null)?.toDoubleOrNull() ?: return
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            val result = runCatching { WeatherService.fetch(lat, lon) }
+            withContext(Dispatchers.Main) {
+                result.onSuccess {
+                    temperature = it.temperatureC.toString()
+                    description = it.description
+                    updatedAt = System.currentTimeMillis()
+                    status = "Updated just now"
+                    prefs.edit().putString(WeatherRefreshWorker.KEY_WEATHER_TEMP, temperature)
+                        .putString(WeatherRefreshWorker.KEY_WEATHER_CODE, description)
+                        .putLong(WeatherRefreshWorker.KEY_WEATHER_UPDATED, updatedAt).apply()
+                }.onFailure { status = "Weather unavailable · retry later" }
+            }
+        }
+    }
+
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        ) {
+            val saved = WeatherLocation.saveCurrentLocationIfPermitted(context)
+            if (saved) {
+                prefs.edit().putBoolean("location_consent", true).apply()
+                WeatherRefreshWorker.schedule(context)
+                status = "Location enabled · refreshing"
+                refreshNow()
+            } else status = "Location granted · waiting for a location fix"
+        } else status = "Location permission not granted"
+    }
+
+    LaunchedEffect(Unit) {
+        val consented = prefs.getBoolean("location_consent", false)
+        val hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (consented && hasPermission) {
+            WeatherRefreshWorker.schedule(context)
+            refreshNow()
+        }
+    }
+
+    Card(modifier = Modifier.fillMaxWidth().clickable {
+        if (prefs.getBoolean("location_consent", false)) refreshNow() else consentDialog = true
+    }) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Weather", style = MaterialTheme.typography.titleMedium)
+            if (temperature != null && description != null) {
+                Text("${temperature!!.toDoubleOrNull()?.let { "%.0f".format(it) } ?: temperature}°C · $description",
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(if (updatedAt > 0L) "Updated ${java.text.DateFormat.getTimeInstance().format(java.util.Date(updatedAt))}" else status,
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Tap to enable location-based weather", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+    if (consentDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { consentDialog = false },
+            title = { Text("Enable location-based weather?") },
+            text = { Text("Omni will use your device's approximate or precise location only to fetch local weather. Your coordinates stay on this device and are used by an hourly background refresh. You can revoke access in Android Settings.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    consentDialog = false
+                    locationPermission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+                }) { Text("Allow location") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { consentDialog = false }) { Text("Not now") }
+            }
+        )
     }
 }
 
