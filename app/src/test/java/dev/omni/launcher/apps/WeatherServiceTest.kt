@@ -29,4 +29,19 @@ class WeatherServiceTest {
     fun rejectsOutOfRangeCityCoordinates() {
         WeatherService.parseGeocodedCity("""{"results":[{"name":"Bad","latitude":120,"longitude":3}]}""")
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsCityResponseWithMissingCoordinates() {
+        WeatherService.parseGeocodedCity("""{"results":[{"name":"Lagos","country":"Nigeria"}]}""")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsWeatherResponseWithoutCurrentConditions() {
+        WeatherService.parseWeather("""{"hourly":{}}""")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsWeatherResponseWithNonFiniteTemperature() {
+        WeatherService.parseWeather("""{"current":{"temperature_2m":"NaN","weather_code":0}}""")
+    }
 }
