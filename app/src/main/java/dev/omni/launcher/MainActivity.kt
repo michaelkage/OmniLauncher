@@ -583,6 +583,7 @@ private fun OmniHome(
                                 "date_widget" to "Date",
                                 "currency_widget" to "Currency rates",
                                 "expense_widget" to "Expense tracker",
+                                "search_widget" to "Google search",
                                 "grid" to "App grid",
                                 "list" to "App list",
                                 "dock" to "Dock",
