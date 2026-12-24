@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -158,6 +159,8 @@ private fun OmniHome(
     var usageSignals by remember { mutableStateOf<Map<String, AppUsageSignal>>(emptyMap()) }
     var usageAccessEnabled by remember { mutableStateOf(false) }
     var adaptiveTilesEnabled by remember { mutableStateOf(preferences.getBoolean("adaptive_tiles_enabled", true)) }
+    var pinnedPackages by remember { mutableStateOf(preferences.getStringSet("pinned_packages", emptySet())?.toSet().orEmpty()) }
+    var pinManagerOpen by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var presetMenuOpen by remember { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
@@ -182,6 +185,19 @@ private fun OmniHome(
     var accessChecking by remember { mutableStateOf(false) }
     var exportDocument by remember { mutableStateOf<PresetDocument?>(null) }
     var themePackToExport by remember { mutableStateOf<ThemePack?>(null) }
+
+    val effectiveUsageSignals = remember(usageSignals, pinnedPackages, apps) {
+        val withPinned = usageSignals + pinnedPackages.associateWith { packageName ->
+            usageSignals[packageName] ?: AppUsageSignal(packageName, 0L, 0L)
+        }
+        withPinned.mapValues { (packageName, signal) -> signal.copy(pinned = packageName in pinnedPackages) }
+    }
+
+    fun togglePinned(packageName: String) {
+        val next = if (packageName in pinnedPackages) pinnedPackages - packageName else pinnedPackages + packageName
+        pinnedPackages = next
+        preferences.edit().putStringSet("pinned_packages", next).apply()
+    }
 
     fun refreshApps() {
         val requestGeneration = appCatalogueGeneration + 1
@@ -467,6 +483,13 @@ private fun OmniHome(
                         }
                     )
                     DropdownMenuItem(
+                        text = { Text("Prioritise apps · ${pinnedPackages.size}") },
+                        onClick = {
+                            moreMenuOpen = false
+                            pinManagerOpen = true
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text(if (usageAccessEnabled) "Usage access settings" else "Grant usage access") },
                         onClick = {
                             moreMenuOpen = false
@@ -506,7 +529,7 @@ private fun OmniHome(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 itemsIndexed(document.layout.components) { _, component ->
-                    ComponentRegistry.Render(component, apps, if (adaptiveTilesEnabled && usageAccessEnabled) usageSignals else emptyMap())
+                    ComponentRegistry.Render(component, apps, if (adaptiveTilesEnabled) effectiveUsageSignals else emptyMap())
                 }
             }
         }
@@ -1017,6 +1040,41 @@ private fun OmniHome(
             confirmButton = {
                 TextButton(onClick = { appearanceDialogOpen = false }) { Text("Done") }
             }
+        )
+    }
+
+    if (pinManagerOpen) {
+        AlertDialog(
+            onDismissRequest = { pinManagerOpen = false },
+            title = { Text("Prioritise your apps") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        "Pinned apps rise above usage-based ranking and receive a larger tile when adaptive tiles are enabled.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (apps.isEmpty()) {
+                        Text("Your app catalogue is still loading.")
+                    } else {
+                        LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                            itemsIndexed(apps, key = { _, app -> app.packageName + "/" + app.activityName }) { _, app ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().clickable { togglePinned(app.packageName) }.padding(vertical = 4.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = app.packageName in pinnedPackages,
+                                        onCheckedChange = { togglePinned(app.packageName) }
+                                    )
+                                    Text(app.label, modifier = Modifier.weight(1f), maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pinManagerOpen = false }) { Text("Done") } }
         )
     }
 
