@@ -1,6 +1,7 @@
 package dev.omni.launcher.preset
 
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -47,6 +48,9 @@ import dev.omni.launcher.apps.LaunchableApp
 import dev.omni.launcher.apps.AppUsageSignal
 import dev.omni.launcher.apps.UsageIntelligence
 import dev.omni.launcher.apps.AdaptiveTileSize
+import dev.omni.launcher.apps.CurrencyRates
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -58,6 +62,7 @@ object ComponentRegistry {
     private val renderers: Map<String, ComponentRenderer> = mapOf(
         "clock_widget" to { component, _, _ -> ClockRenderer(component) },
         "date_widget" to { _, _, _ -> DateRenderer() },
+        "currency_widget" to { _, _, _ -> CurrencyRenderer() },
         "app_list_container" to { component, apps, _ -> ListRenderer(component, apps) },
         "list" to { component, apps, _ -> ListRenderer(component, apps) },
         "grid" to { component, apps, usage -> GridRenderer(component, apps, usage) },
@@ -131,6 +136,59 @@ private fun DateRenderer() {
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+@Composable
+private fun CurrencyRenderer() {
+    val context = LocalContext.current
+    var rates by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+    var unavailable by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { CurrencyRates.fetchDisplayedRates() }
+            }
+            result.onSuccess {
+                rates = it
+                unavailable = it.isEmpty()
+            }.onFailure {
+                unavailable = rates.isEmpty()
+            }
+            delay(60L * 60L * 1_000L)
+        }
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=1+USD+to+NGN")))
+        }
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("USD exchange rates", style = MaterialTheme.typography.titleMedium)
+            if (rates.isEmpty()) {
+                Text(
+                    if (unavailable) "Rates unavailable · tap to open live converter" else "Loading rates…",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    rates.forEach { (code, rate) ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(code, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                java.text.NumberFormat.getNumberInstance().format(rate),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+                Text("1 USD · checked hourly · tap for converter", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 @Composable
