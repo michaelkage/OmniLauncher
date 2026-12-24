@@ -48,16 +48,16 @@ import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-private typealias ComponentRenderer = @Composable (LayoutComponent, List<LaunchableApp>) -> Unit
+private typealias ComponentRenderer = @Composable (LayoutComponent, List<LaunchableApp>, Map<String, AppUsageSignal>) -> Unit
 
 object ComponentRegistry {
     private val renderers: Map<String, ComponentRenderer> = mapOf(
-        "clock_widget" to { component, _ -> ClockRenderer(component) },
-        "app_list_container" to { component, apps -> ListRenderer(component, apps) },
-        "list" to { component, apps -> ListRenderer(component, apps) },
-        "grid" to { component, apps -> GridRenderer(component, apps, usage) },
-        "dock" to { component, apps -> DockRenderer(component, apps) },
-        "stack" to { component, apps -> StackRenderer(component, apps) }
+        "clock_widget" to { component, _, _ -> ClockRenderer(component) },
+        "app_list_container" to { component, apps, _ -> ListRenderer(component, apps) },
+        "list" to { component, apps, _ -> ListRenderer(component, apps) },
+        "grid" to { component, apps, usage -> GridRenderer(component, apps, usage) },
+        "dock" to { component, apps, _ -> DockRenderer(component, apps) },
+        "stack" to { component, apps, usage -> StackRenderer(component, apps, usage) }
     )
 
     val registeredTypes: Set<String> get() = renderers.keys
@@ -68,7 +68,7 @@ object ComponentRegistry {
         if (renderer == null) {
             Text("Unsupported component: ${component.type}", color = MaterialTheme.colorScheme.error)
         } else {
-            renderer(component, apps)
+            renderer(component, apps, usage)
         }
     }
 }
@@ -187,7 +187,7 @@ private fun DockRenderer(component: LayoutComponent, apps: List<LaunchableApp>) 
 }
 
 @Composable
-private fun StackRenderer(component: LayoutComponent, apps: List<LaunchableApp>) {
+private fun StackRenderer(component: LayoutComponent, apps: List<LaunchableApp>, usage: Map<String, AppUsageSignal>) {
     Column(verticalArrangement = Arrangement.spacedBy(component.spacing.dp)) {
         if (component.children.isEmpty()) {
             Text("Empty stack", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -195,7 +195,7 @@ private fun StackRenderer(component: LayoutComponent, apps: List<LaunchableApp>)
             component.children.forEach { child ->
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
-                        ComponentRegistry.Render(child, apps)
+                        ComponentRegistry.Render(child, apps, usage)
                     }
                 }
             }
