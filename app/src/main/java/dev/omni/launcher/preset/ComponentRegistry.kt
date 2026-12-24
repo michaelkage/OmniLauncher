@@ -49,6 +49,8 @@ import dev.omni.launcher.apps.AppUsageSignal
 import dev.omni.launcher.apps.UsageIntelligence
 import dev.omni.launcher.apps.AdaptiveTileSize
 import dev.omni.launcher.apps.CurrencyRates
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -63,6 +65,7 @@ object ComponentRegistry {
         "clock_widget" to { component, _, _ -> ClockRenderer(component) },
         "date_widget" to { _, _, _ -> DateRenderer() },
         "currency_widget" to { _, _, _ -> CurrencyRenderer() },
+        "expense_widget" to { _, _, _ -> ExpenseRenderer() },
         "app_list_container" to { component, apps, _ -> ListRenderer(component, apps) },
         "list" to { component, apps, _ -> ListRenderer(component, apps) },
         "grid" to { component, apps, usage -> GridRenderer(component, apps, usage) },
@@ -188,6 +191,77 @@ private fun CurrencyRenderer() {
                 Text("1 USD · checked hourly · tap for converter", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun ExpenseRenderer() {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences("omni_expenses", android.content.Context.MODE_PRIVATE) }
+    val month = remember { java.time.YearMonth.now().toString() }
+    var entries by remember(month) {
+        mutableStateOf(runCatching {
+            val raw = preferences.getString("entries_$month", "[]") ?: "[]"
+            val array = JSONArray(raw)
+            List(array.length()) { index -> array.getJSONObject(index) }
+        }.getOrDefault(emptyList()))
+    }
+    var dialogOpen by remember { mutableStateOf(false) }
+    var amount by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    val total = entries.sumOf { it.optDouble("amount", 0.0) }
+    Card(modifier = Modifier.fillMaxWidth().clickable { dialogOpen = true }) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Expenses · $month", style = MaterialTheme.typography.titleMedium)
+            Text(java.text.NumberFormat.getCurrencyInstance(java.util.Locale("en", "NG")).format(total),
+                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text("${entries.size} logged · tap to add an expense", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            entries.takeLast(3).asReversed().forEach { entry ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(entry.optString("note", "Expense"), maxLines = 1, modifier = Modifier.weight(1f))
+                    Text(java.text.NumberFormat.getCurrencyInstance(java.util.Locale("en", "NG"))
+                        .format(entry.optDouble("amount", 0.0)))
+                }
+            }
+        }
+    }
+    if (dialogOpen) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { dialogOpen = false },
+            title = { Text("Log an expense") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = amount, onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' }.take(12) },
+                        label = { Text("Amount (NGN)") }, singleLine = true
+                    )
+                    androidx.compose.material3.OutlinedTextField(
+                        value = note, onValueChange = { note = it.take(48) },
+                        label = { Text("What was it for?") }, singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val value = amount.toDoubleOrNull()
+                    if (value != null && value > 0.0 && value.isFinite()) {
+                        val next = JSONArray()
+                        entries.forEach { next.put(it) }
+                        next.put(JSONObject().put("amount", value).put("note", note.ifBlank { "Expense" })
+                            .put("created_at", System.currentTimeMillis()))
+                        preferences.edit().putString("entries_$month", next.toString()).apply()
+                        entries = List(next.length()) { index -> next.getJSONObject(index) }
+                        amount = ""
+                        note = ""
+                        dialogOpen = false
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { dialogOpen = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 
