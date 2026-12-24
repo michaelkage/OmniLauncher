@@ -562,7 +562,7 @@ private fun AppRow(app: LaunchableApp, showLabel: Boolean) {
 @Composable
 private fun AppTile(app: LaunchableApp, showLabel: Boolean, tileSize: AdaptiveTileSize = AdaptiveTileSize.SMALL, usage: AppUsageSignal? = null, fillWidth: Boolean = true) {
     val context = LocalContext.current
-    val iconBitmap = remember(app.icon) { app.icon.toBitmap(96, 96).asImageBitmap() }
+    val iconBitmap = remember(app.icon) { AppIconCache.bitmap(app.icon) }
     Column(
         modifier = Modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(64.dp))
