@@ -282,7 +282,7 @@ private fun WeatherRenderer() {
                 chooserOpen = false
                 prefs.edit().remove(WeatherRefreshWorker.KEY_LAT).remove(WeatherRefreshWorker.KEY_LON)
                     .remove(WeatherRefreshWorker.KEY_CITY).putBoolean("location_consent", false).apply()
-                WeatherRefreshWorker.cancel(context); cityName = null; temperature = null; description = null
+                cityName = null; temperature = null; description = null
                 status = "Weather location disabled"
             }) { Text("Turn off weather location") }
         } },
