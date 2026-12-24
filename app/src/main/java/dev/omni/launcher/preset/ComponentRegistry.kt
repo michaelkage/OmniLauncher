@@ -60,6 +60,8 @@ import dev.omni.launcher.apps.CurrencyRates
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -189,6 +191,144 @@ private fun CurrencyRenderer() {
             }
         }
     }
+}
+
+@Composable
+private fun WeatherRenderer() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(WeatherRefreshWorker.PREFS, android.content.Context.MODE_PRIVATE) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var chooserOpen by remember { mutableStateOf(false) }
+    var consentDialog by remember { mutableStateOf(false) }
+    var cityDialog by remember { mutableStateOf(false) }
+    var cityQuery by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Choose a city or enable device location") }
+    var temperature by remember { mutableStateOf(prefs.getString(WeatherRefreshWorker.KEY_WEATHER_TEMP, null)) }
+    var description by remember { mutableStateOf(prefs.getString(WeatherRefreshWorker.KEY_WEATHER_CODE, null)) }
+    var cityName by remember { mutableStateOf(prefs.getString(WeatherRefreshWorker.KEY_CITY, null)) }
+    var updatedAt by remember { mutableStateOf(prefs.getLong(WeatherRefreshWorker.KEY_WEATHER_UPDATED, 0L)) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun enableDeviceLocation() {
+        if (!WeatherLocation.hasPermission(context)) { consentDialog = true; return }
+        scope.launch {
+            busy = true
+            val fixed = withContext(Dispatchers.IO) { runCatching { WeatherLocation.refreshCurrentLocation(context) }.getOrDefault(false) }
+            if (fixed) {
+                prefs.edit().putBoolean("location_consent", true).remove(WeatherRefreshWorker.KEY_CITY).apply()
+                cityName = null
+                WeatherRefreshWorker.schedule(context)
+                val lat = prefs.getString(WeatherRefreshWorker.KEY_LAT, null)?.toDoubleOrNull()
+                val lon = prefs.getString(WeatherRefreshWorker.KEY_LON, null)?.toDoubleOrNull()
+                if (lat != null && lon != null) {
+                    val weather = withContext(Dispatchers.IO) { runCatching { WeatherService.fetch(lat, lon) } }
+                    weather.onSuccess {
+                        temperature = it.temperatureC.toString(); description = it.description
+                        updatedAt = System.currentTimeMillis()
+                        prefs.edit().putString(WeatherRefreshWorker.KEY_WEATHER_TEMP, temperature)
+                            .putString(WeatherRefreshWorker.KEY_WEATHER_CODE, description)
+                            .putLong(WeatherRefreshWorker.KEY_WEATHER_UPDATED, updatedAt).apply()
+                        status = "Using device location"
+                    }.onFailure { status = "Location saved · weather refresh failed" }
+                }
+            } else { status = "Couldn't get a fresh fix · choose a city"; cityDialog = true }
+            busy = false
+        }
+    }
+
+    val locationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true) {
+            prefs.edit().putBoolean("location_consent", true).apply()
+            enableDeviceLocation()
+        } else status = "Permission denied · choose a city instead"
+    }
+
+    LaunchedEffect(Unit) {
+        val lat = prefs.getString(WeatherRefreshWorker.KEY_LAT, null)?.toDoubleOrNull()
+        val lon = prefs.getString(WeatherRefreshWorker.KEY_LON, null)?.toDoubleOrNull()
+        cityName = prefs.getString(WeatherRefreshWorker.KEY_CITY, null)
+        if (lat != null && lon != null) WeatherRefreshWorker.schedule(context)
+    }
+
+    Card(modifier = Modifier.fillMaxWidth().clickable { chooserOpen = true }) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Weather", style = MaterialTheme.typography.titleMedium)
+                androidx.compose.material3.TextButton(onClick = { chooserOpen = true }) { Text("Change") }
+            }
+            if (temperature != null && description != null) {
+                Text("${temperature!!.toDoubleOrNull()?.let { "%.0f".format(it) } ?: temperature}°C · $description",
+                    style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text((cityName ?: "Device location") + " · " +
+                    if (updatedAt > 0L) "Updated ${java.text.DateFormat.getTimeInstance().format(java.util.Date(updatedAt))}" else status,
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Text(if (busy) "Refreshing…" else status, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+
+    if (chooserOpen) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { chooserOpen = false }, title = { Text("Weather location") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Choose a city manually or use your device location.")
+            androidx.compose.material3.TextButton(onClick = { chooserOpen = false; cityDialog = true }) { Text("Enter a city") }
+            androidx.compose.material3.TextButton(onClick = {
+                chooserOpen = false
+                if (WeatherLocation.hasPermission(context)) enableDeviceLocation() else consentDialog = true
+            }) { Text("Use device location") }
+            androidx.compose.material3.TextButton(onClick = {
+                chooserOpen = false
+                prefs.edit().remove(WeatherRefreshWorker.KEY_LAT).remove(WeatherRefreshWorker.KEY_LON)
+                    .remove(WeatherRefreshWorker.KEY_CITY).putBoolean("location_consent", false).apply()
+                WeatherRefreshWorker.cancel(context); cityName = null; temperature = null; description = null
+                status = "Weather location disabled"
+            }) { Text("Turn off weather location") }
+        } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { chooserOpen = false }) { Text("Done") } }
+    )
+
+    if (consentDialog) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { consentDialog = false }, title = { Text("Allow device location?") },
+        text = { Text("Omni uses approximate or precise location only to request local weather from Open-Meteo. Coordinates are stored on this device for hourly refresh. No background location permission is requested. You can use a city instead.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = {
+            consentDialog = false
+            locationPermission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+        }) { Text("Allow location") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { consentDialog = false }) { Text("Not now") } }
+    )
+
+    if (cityDialog) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { cityDialog = false }, title = { Text("Set weather city") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Search by city name. The selected city coordinates are saved on this device.")
+            OutlinedTextField(value = cityQuery, onValueChange = { cityQuery = it.take(80) }, label = { Text("City") }, singleLine = true)
+            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } },
+        confirmButton = { androidx.compose.material3.TextButton(enabled = cityQuery.trim().length >= 2 && !busy, onClick = {
+            scope.launch {
+                busy = true; status = "Finding city…"
+                val result = withContext(Dispatchers.IO) { runCatching {
+                    val city = WeatherService.geocode(cityQuery)
+                    city to WeatherService.fetch(city.latitude, city.longitude)
+                } }
+                result.onSuccess { (city, weather) ->
+                    WeatherLocation.saveCity(context, city)
+                    prefs.edit().putBoolean("location_consent", false).apply()
+                    cityName = listOf(city.name, city.country).filter { it.isNotBlank() }.joinToString(", ")
+                    temperature = weather.temperatureC.toString(); description = weather.description
+                    updatedAt = System.currentTimeMillis()
+                    prefs.edit().putString(WeatherRefreshWorker.KEY_WEATHER_TEMP, temperature)
+                        .putString(WeatherRefreshWorker.KEY_WEATHER_CODE, description)
+                        .putLong(WeatherRefreshWorker.KEY_WEATHER_UPDATED, updatedAt).apply()
+                    WeatherRefreshWorker.schedule(context); status = "Using $cityName"; cityDialog = false
+                }.onFailure { status = it.message ?: "City not found · try another spelling" }
+                busy = false
+            }
+        }) { Text(if (busy) "Searching…" else "Save city") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { cityDialog = false }) { Text("Cancel") } }
+    )
 }
 
 @Composable
