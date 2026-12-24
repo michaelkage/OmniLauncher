@@ -17,14 +17,22 @@ class AppCatalogue(context: Context) {
             packageManager.queryIntentActivities(intent, 0)
         }
 
-        return resolved.mapNotNull { info ->
-            val activity = info.activityInfo ?: return@mapNotNull null
-            LaunchableApp(
-                label = info.loadLabel(packageManager).toString(),
-                packageName = activity.packageName,
-                activityName = activity.name,
-                icon = info.loadIcon(packageManager)
-            )
-        }.distinctBy { it.componentName }.sortedBy { it.label.lowercase() }
+        return resolved.asSequence()
+            .filter { it.activityInfo != null }
+            .distinctBy { info ->
+                val activity = info.activityInfo!!
+                activity.packageName to activity.name
+            }
+            .map { info ->
+                val activity = info.activityInfo!!
+                LaunchableApp(
+                    label = info.loadLabel(packageManager).toString(),
+                    packageName = activity.packageName,
+                    activityName = activity.name,
+                    icon = info.loadIcon(packageManager)
+                )
+            }
+            .sortedBy { it.label.lowercase() }
+            .toList()
     }
 }
