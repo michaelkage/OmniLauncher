@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -190,7 +191,7 @@ private fun DockRenderer(component: LayoutComponent, apps: List<LaunchableApp>) 
         horizontalArrangement = Arrangement.spacedBy(component.spacing.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        visible.forEach { app -> AppTile(app, component.showLabels) }
+        visible.forEach { app -> AppTile(app, component.showLabels, fillWidth = false) }
     }
 }
 
@@ -238,12 +239,12 @@ private fun AppRow(app: LaunchableApp, showLabel: Boolean) {
 }
 
 @Composable
-private fun AppTile(app: LaunchableApp, showLabel: Boolean, tileSize: AdaptiveTileSize = AdaptiveTileSize.SMALL, usage: AppUsageSignal? = null) {
+private fun AppTile(app: LaunchableApp, showLabel: Boolean, tileSize: AdaptiveTileSize = AdaptiveTileSize.SMALL, usage: AppUsageSignal? = null, fillWidth: Boolean = true) {
     val context = LocalContext.current
     val iconBitmap = remember(app.icon) { app.icon.toBitmap(96, 96).asImageBitmap() }
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(64.dp))
             .heightIn(min = when (tileSize) {
                 AdaptiveTileSize.LARGE -> 132.dp
                 AdaptiveTileSize.MEDIUM -> 84.dp
