@@ -59,6 +59,7 @@ import dev.omni.launcher.apps.AdaptiveTileSize
 import dev.omni.launcher.apps.CurrencyRates
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
@@ -280,7 +281,7 @@ private fun WeatherRenderer() {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { consentDialog = false },
             title = { Text("Enable location-based weather?") },
-            text = { Text("Omni will use your device's approximate or precise location only to fetch local weather. Your coordinates stay on this device and are used by an hourly background refresh. You can revoke access in Android Settings.") },
+            text = { Text("Omni will use your device's approximate or precise location only to fetch local weather. Your coordinates are sent to Open-Meteo to retrieve the forecast and are also saved on this device for hourly background refresh. You can revoke access in Android Settings.") },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     consentDialog = false
