@@ -624,7 +624,8 @@ private fun OmniHome(
                             Text(label, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
-                    Text("Swipe horizontally across the app area")
+                    Text("Swipe horizontally across the app area. Select an action in the left or right column.")
+                    Text("Action                         Left       Right", style = MaterialTheme.typography.labelSmall)
                     listOf(
                         "none" to "Do nothing",
                         "open_search" to "Open Google",
@@ -632,35 +633,25 @@ private fun OmniHome(
                         "toggle_adaptive_tiles" to "Toggle adaptive tiles",
                         "next_preset" to "Cycle to next preset"
                     ).forEach { (value, label) ->
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Swipe left", style = MaterialTheme.typography.labelMedium)
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                androidx.compose.material3.RadioButton(
-                                    selected = swipeLeftAction == value,
-                                    onClick = {
-                                        swipeLeftAction = value
-                                        preferences.edit().putString("swipe_left_action", value).apply()
-                                    }
-                                )
-                                Text(label, modifier = Modifier.clickable {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                            androidx.compose.material3.RadioButton(
+                                selected = swipeLeftAction == value,
+                                onClick = {
                                     swipeLeftAction = value
                                     preferences.edit().putString("swipe_left_action", value).apply()
-                                })
-                            }
-                            Text("Swipe right", style = MaterialTheme.typography.labelMedium)
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                androidx.compose.material3.RadioButton(
-                                    selected = swipeRightAction == value,
-                                    onClick = {
-                                        swipeRightAction = value
-                                        preferences.edit().putString("swipe_right_action", value).apply()
-                                    }
-                                )
-                                Text(label, modifier = Modifier.clickable {
+                                }
+                            )
+                            androidx.compose.material3.RadioButton(
+                                selected = swipeRightAction == value,
+                                onClick = {
                                     swipeRightAction = value
                                     preferences.edit().putString("swipe_right_action", value).apply()
-                                })
-                            }
+                                }
+                            )
                         }
                     }
                 }
