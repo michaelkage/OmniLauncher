@@ -157,6 +157,7 @@ private fun OmniHome(
     var apps by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
     var usageSignals by remember { mutableStateOf<Map<String, AppUsageSignal>>(emptyMap()) }
     var usageAccessEnabled by remember { mutableStateOf(false) }
+    var adaptiveTilesEnabled by remember { mutableStateOf(preferences.getBoolean("adaptive_tiles_enabled", true)) }
     var error by remember { mutableStateOf<String?>(null) }
     var presetMenuOpen by remember { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
@@ -459,7 +460,14 @@ private fun OmniHome(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text(if (usageAccessEnabled) "Adaptive tiles · enabled" else "Enable adaptive app tiles") },
+                        text = { Text("Adaptive app tiles · ${if (adaptiveTilesEnabled && usageAccessEnabled) "On" else "Off"}") },
+                        onClick = {
+                            adaptiveTilesEnabled = !adaptiveTilesEnabled
+                            preferences.edit().putBoolean("adaptive_tiles_enabled", adaptiveTilesEnabled).apply()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (usageAccessEnabled) "Usage access settings" else "Grant usage access") },
                         onClick = {
                             moreMenuOpen = false
                             usageAccessLauncher.launch(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
@@ -498,7 +506,7 @@ private fun OmniHome(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 itemsIndexed(document.layout.components) { _, component ->
-                    ComponentRegistry.Render(component, apps, usageSignals)
+                    ComponentRegistry.Render(component, apps, if (adaptiveTilesEnabled && usageAccessEnabled) usageSignals else emptyMap())
                 }
             }
         }
