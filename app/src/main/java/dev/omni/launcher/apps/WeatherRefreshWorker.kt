@@ -88,16 +88,7 @@ object WeatherService {
         connection.readTimeout = 5_000
         try {
             check(connection.responseCode == 200) { "City search is temporarily unavailable." }
-            val root = Json.parseToJsonElement(connection.inputStream.bufferedReader().use { it.readText() }).jsonObject
-            val first = root["results"]?.let { it as? kotlinx.serialization.json.JsonArray }?.firstOrNull()
-                ?: throw IllegalArgumentException("No matching city found.")
-            val item = first.jsonObject
-            return GeocodedCity(
-                item["name"]!!.jsonPrimitive.content,
-                item["country"]?.jsonPrimitive?.content ?: "",
-                item["latitude"]!!.jsonPrimitive.content.toDouble(),
-                item["longitude"]!!.jsonPrimitive.content.toDouble()
-            )
+            return parseGeocodedCity(connection.inputStream.bufferedReader().use { it.readText() })
         } finally { connection.disconnect() }
     }
 
@@ -110,13 +101,28 @@ object WeatherService {
         connection.requestMethod = "GET"
         try {
             check(connection.responseCode == 200) { "Weather service returned HTTP ${connection.responseCode}." }
-            val root = Json.parseToJsonElement(connection.inputStream.bufferedReader().use { it.readText() }).jsonObject
-            val current = root["current"]!!.jsonObject
-            return WeatherSnapshot(
-                current["temperature_2m"]!!.jsonPrimitive.content.toDouble(),
-                weatherDescription(current["weather_code"]!!.jsonPrimitive.content.toInt())
-            )
+            return parseWeather(connection.inputStream.bufferedReader().use { it.readText() })
         } finally { connection.disconnect() }
+    }
+
+    internal fun parseGeocodedCity(payload: String): GeocodedCity {
+        val root = Json.parseToJsonElement(payload).jsonObject
+        val first = root["results"]?.let { it as? kotlinx.serialization.json.JsonArray }?.firstOrNull()
+            ?: throw IllegalArgumentException("No matching city found.")
+        val item = first.jsonObject
+        val latitude = item["latitude"]!!.jsonPrimitive.content.toDouble()
+        val longitude = item["longitude"]!!.jsonPrimitive.content.toDouble()
+        require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "Invalid city coordinates." }
+        return GeocodedCity(item["name"]!!.jsonPrimitive.content,
+            item["country"]?.jsonPrimitive?.content ?: "", latitude, longitude)
+    }
+
+    internal fun parseWeather(payload: String): WeatherSnapshot {
+        val root = Json.parseToJsonElement(payload).jsonObject
+        val current = root["current"]!!.jsonObject
+        val temperature = current["temperature_2m"]!!.jsonPrimitive.content.toDouble()
+        require(temperature.isFinite()) { "Invalid temperature." }
+        return WeatherSnapshot(temperature, weatherDescription(current["weather_code"]!!.jsonPrimitive.content.toInt()))
     }
 
     private fun weatherDescription(code: Int): String = when (code) {
