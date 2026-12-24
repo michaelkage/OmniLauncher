@@ -24,7 +24,7 @@ class PresetSchemaFixtureTest {
         assertEquals(1, document.schemaVersion)
         assertEquals("shared-fixture", document.metadata.id)
         assertEquals("vertical_scroll_stack", document.layout.type)
-        assertEquals(listOf("clock_widget", "stack"), document.layout.components.map { it.type })
+        assertEquals(listOf("clock_widget", "date_widget", "stack"), document.layout.components.map { it.type })
         assertEquals("grid", document.layout.components[1].children.single().type)
         assertFalse(document.layout.components[1].children.single().showSearch)
         assertTrue(PresetDocumentValidator.validate(document).isEmpty())
