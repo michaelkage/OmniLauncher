@@ -159,7 +159,7 @@ private fun OmniHome(
     var usageSignals by remember { mutableStateOf<Map<String, AppUsageSignal>>(emptyMap()) }
     var usageAccessEnabled by remember { mutableStateOf(false) }
     var adaptiveTilesEnabled by remember { mutableStateOf(preferences.getBoolean("adaptive_tiles_enabled", true)) }
-    var pinnedPackages by remember { mutableStateOf(preferences.getStringSet("pinned_packages", emptySet())?.toSet().orEmpty()) }
+    var pinnedPackages by remember { mutableStateOf(preferences.getStringSet("pinned_packages", mutableSetOf())?.toSet().orEmpty()) }
     var pinManagerOpen by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var presetMenuOpen by remember { mutableStateOf(false) }
