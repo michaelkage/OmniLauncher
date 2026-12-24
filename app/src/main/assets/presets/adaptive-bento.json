@@ -19,6 +19,7 @@
     "components": [
       { "type": "clock_widget", "style": "editorial_24h" },
       { "type": "date_widget" },
+      { "type": "currency_widget" },
       {
         "type": "grid",
         "behavior": "usage_adaptive",
