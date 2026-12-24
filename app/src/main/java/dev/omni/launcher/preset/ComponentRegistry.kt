@@ -164,7 +164,7 @@ private fun GridRenderer(component: LayoutComponent, apps: List<LaunchableApp>, 
                     key = { it.packageName + "/" + it.activityName },
                     span = { app ->
                         if (adaptiveTiles[app.packageName] == AdaptiveTileSize.SMALL) GridItemSpan(1)
-                        else GridItemSpan(2)
+                        else GridItemSpan(minOf(2, component.columns.coerceIn(1, 8)))
                     }
                 ) { app ->
                     AppTile(app, component.showLabels, adaptiveTiles[app.packageName] ?: AdaptiveTileSize.SMALL)
