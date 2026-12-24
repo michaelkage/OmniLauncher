@@ -165,8 +165,9 @@ private fun OmniHome(
     var pinManagerOpen by remember { mutableStateOf(false) }
     var gestureSettingsOpen by remember { mutableStateOf(false) }
     var doubleTapAction by remember { mutableStateOf(preferences.getString("double_tap_action", "none") ?: "none") }
-    var swipeLeftAction by remember { mutableStateOf(preferences.getString("swipe_left_action", "none") ?: "none") }
-    var swipeRightAction by remember { mutableStateOf(preferences.getString("swipe_right_action", "none") ?: "none") }
+    var swipeLeftAction by remember { mutableStateOf(sanitizeGestureAction(preferences.getString("swipe_left_action", "none"))) }
+    var swipeRightAction by remember { mutableStateOf(sanitizeGestureAction(preferences.getString("swipe_right_action", "none"))) }
+    var swipeThresholdDp by remember { mutableStateOf(preferences.getFloat("swipe_threshold_dp", 72f).coerceIn(40f, 160f)) }
     var error by remember { mutableStateOf<String?>(null) }
     var presetMenuOpen by remember { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
@@ -230,8 +231,8 @@ private fun OmniHome(
         }
     }
 
-    fun performGestureAction(action: String) {
-        when (action) {
+    fun performGestureAction(configuredAction: String) {
+        when (sanitizeGestureAction(configuredAction)) {
             "open_search" -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
             "open_settings" -> context.startActivity(Intent(Settings.ACTION_SETTINGS))
             "toggle_adaptive_tiles" -> {
@@ -557,7 +558,7 @@ private fun OmniHome(
             Text("No valid preset is active. Choose another preset or inspect the validation error.")
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().pointerInput(swipeLeftAction, swipeRightAction) {
+                modifier = Modifier.fillMaxWidth().pointerInput(swipeLeftAction, swipeRightAction, swipeThresholdDp) {
                     var distance = 0f
                     detectHorizontalDragGestures(
                         onHorizontalDrag = { change, dragAmount ->
@@ -565,8 +566,8 @@ private fun OmniHome(
                             change.consume()
                         },
                         onDragEnd = {
-                            if (distance <= -72.dp.toPx()) performGestureAction(swipeLeftAction)
-                            else if (distance >= 72.dp.toPx()) performGestureAction(swipeRightAction)
+                            resolveHorizontalSwipeAction(distance, swipeThresholdDp.dp.toPx(), swipeLeftAction, swipeRightAction)
+                                ?.let(::performGestureAction)
                             distance = 0f
                         },
                         onDragCancel = { distance = 0f }
@@ -625,6 +626,11 @@ private fun OmniHome(
                         }
                     }
                     Text("Swipe horizontally across the app area. Select an action in the left or right column.")
+                    Text("Swipe distance: ${swipeThresholdDp.toInt()} dp", style = MaterialTheme.typography.labelMedium)
+                    Slider(value = swipeThresholdDp, onValueChange = { value ->
+                        swipeThresholdDp = value
+                        preferences.edit().putFloat("swipe_threshold_dp", value).apply()
+                    }, valueRange = 40f..160f)
                     Text("Action                         Left       Right", style = MaterialTheme.typography.labelSmall)
                     listOf(
                         "none" to "Do nothing",
@@ -641,15 +647,15 @@ private fun OmniHome(
                             androidx.compose.material3.RadioButton(
                                 selected = swipeLeftAction == value,
                                 onClick = {
-                                    swipeLeftAction = value
-                                    preferences.edit().putString("swipe_left_action", value).apply()
+                                    swipeLeftAction = sanitizeGestureAction(value)
+                                    preferences.edit().putString("swipe_left_action", swipeLeftAction).apply()
                                 }
                             )
                             androidx.compose.material3.RadioButton(
                                 selected = swipeRightAction == value,
                                 onClick = {
-                                    swipeRightAction = value
-                                    preferences.edit().putString("swipe_right_action", value).apply()
+                                    swipeRightAction = sanitizeGestureAction(value)
+                                    preferences.edit().putString("swipe_right_action", swipeRightAction).apply()
                                 }
                             )
                         }
