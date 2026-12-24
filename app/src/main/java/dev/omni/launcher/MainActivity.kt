@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -161,6 +162,8 @@ private fun OmniHome(
     var adaptiveTilesEnabled by remember { mutableStateOf(preferences.getBoolean("adaptive_tiles_enabled", true)) }
     var pinnedPackages by remember { mutableStateOf(preferences.getStringSet("pinned_packages", mutableSetOf())?.toSet().orEmpty()) }
     var pinManagerOpen by remember { mutableStateOf(false) }
+    var gestureSettingsOpen by remember { mutableStateOf(false) }
+    var doubleTapAction by remember { mutableStateOf(preferences.getString("double_tap_action", "none") ?: "none") }
     var error by remember { mutableStateOf<String?>(null) }
     var presetMenuOpen by remember { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
@@ -390,7 +393,18 @@ private fun OmniHome(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxSize().pointerInput(doubleTapAction) {
+            detectTapGestures(onDoubleTap = {
+                when (doubleTapAction) {
+                    "toggle_adaptive_tiles" -> {
+                        adaptiveTilesEnabled = !adaptiveTilesEnabled
+                        preferences.edit().putBoolean("adaptive_tiles_enabled", adaptiveTilesEnabled).apply()
+                    }
+                    "open_search" -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
+                    "open_settings" -> context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                }
+            })
+        }.padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
@@ -497,6 +511,10 @@ private fun OmniHome(
                         }
                     )
                     DropdownMenuItem(
+                        text = { Text("Gestures") },
+                        onClick = { moreMenuOpen = false; gestureSettingsOpen = true }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Access capabilities") },
                         onClick = { moreMenuOpen = false; accessDialogOpen = true }
                     )
@@ -536,6 +554,44 @@ private fun OmniHome(
     }
 
 
+
+    if (gestureSettingsOpen) {
+        AlertDialog(
+            onDismissRequest = { gestureSettingsOpen = false },
+            title = { Text("Gesture settings") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Double-tap an empty area of the home screen")
+                    listOf(
+                        "none" to "Do nothing",
+                        "toggle_adaptive_tiles" to "Toggle adaptive app tiles",
+                        "open_search" to "Open Google",
+                        "open_settings" to "Open Android settings"
+                    ).forEach { (value, label) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                doubleTapAction = value
+                                preferences.edit().putString("double_tap_action", value).apply()
+                            }.padding(vertical = 6.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            androidx.compose.material3.RadioButton(
+                                selected = doubleTapAction == value,
+                                onClick = {
+                                    doubleTapAction = value
+                                    preferences.edit().putString("double_tap_action", value).apply()
+                                }
+                            )
+                            Text(label, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { gestureSettingsOpen = false }) { Text("Done") }
+            }
+        )
+    }
 
     if (layoutEditorOpen) {
         AlertDialog(
