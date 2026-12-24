@@ -641,6 +641,7 @@ private fun OmniHome(
                             listOf(
                                 "clock_widget" to "Clock",
                                 "date_widget" to "Date",
+                                "weather_widget" to "Weather",
                                 "currency_widget" to "Currency rates",
                                 "expense_widget" to "Expense tracker",
                                 "search_widget" to "Google search",
@@ -655,6 +656,7 @@ private fun OmniHome(
                                         val component = when (type) {
                                             "clock_widget" -> dev.omni.launcher.preset.LayoutComponent(type = type, style = "minimal_text_24h")
                                             "date_widget" -> dev.omni.launcher.preset.LayoutComponent(type = type)
+                                            "weather_widget" -> dev.omni.launcher.preset.LayoutComponent(type = type)
                                             "currency_widget" -> dev.omni.launcher.preset.LayoutComponent(type = type)
                                             "grid" -> dev.omni.launcher.preset.LayoutComponent(type = type, columns = 4, maxVisibleItems = 40)
                                             "list" -> dev.omni.launcher.preset.LayoutComponent(type = type, maxVisibleItems = 40)
