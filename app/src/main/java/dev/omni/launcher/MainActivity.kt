@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import android.provider.Settings
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -59,6 +60,8 @@ import dev.omni.launcher.access.AccessCapabilities
 import dev.omni.launcher.access.AccessCapabilityProbe
 import dev.omni.launcher.apps.AppCatalogue
 import dev.omni.launcher.apps.LaunchableApp
+import dev.omni.launcher.apps.AppUsageSignal
+import dev.omni.launcher.apps.UsageIntelligence
 import dev.omni.launcher.preset.ComponentRegistry
 import dev.omni.launcher.preset.calculateDragTargetIndexFromCenters
 import dev.omni.launcher.preset.PresetDocument
@@ -70,6 +73,7 @@ import dev.omni.launcher.preset.moveComponent
 import dev.omni.launcher.preset.removeComponent
 import dev.omni.launcher.theme.ThemePack
 import dev.omni.launcher.theme.ThemePackRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -151,6 +155,8 @@ private fun OmniHome(
     var presetLoadGeneration by remember { mutableStateOf(0) }
     var appCatalogueGeneration by remember { mutableStateOf(0) }
     var apps by remember { mutableStateOf<List<LaunchableApp>>(emptyList()) }
+    var usageSignals by remember { mutableStateOf<Map<String, AppUsageSignal>>(emptyMap()) }
+    var usageAccessEnabled by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var presetMenuOpen by remember { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
@@ -323,6 +329,19 @@ private fun OmniHome(
         installedThemePacks = withContext(Dispatchers.IO) { runCatching { themePackRepository.list().map { themePackRepository.load(it.id) } }.getOrDefault(emptyList()) }
     }
 
+    LaunchedEffect(Unit) {
+        while (true) {
+            val snapshot = withContext(Dispatchers.IO) {
+                if (UsageIntelligence.hasUsageAccess(context)) UsageIntelligence.readToday(context) else emptyMap()
+            }
+            usageAccessEnabled = snapshot.isNotEmpty() || withContext(Dispatchers.IO) {
+                UsageIntelligence.hasUsageAccess(context)
+            }
+            usageSignals = snapshot
+            delay(60L * 60L * 1_000L)
+        }
+    }
+
     DisposableEffect(context) {
         val packageFilter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -427,6 +446,13 @@ private fun OmniHome(
                         }
                     )
                     DropdownMenuItem(
+                        text = { Text(if (usageAccessEnabled) "Adaptive tiles · enabled" else "Enable adaptive app tiles") },
+                        onClick = {
+                            moreMenuOpen = false
+                            context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                        }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Access capabilities") },
                         onClick = { moreMenuOpen = false; accessDialogOpen = true }
                     )
@@ -459,7 +485,7 @@ private fun OmniHome(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 itemsIndexed(document.layout.components) { _, component ->
-                    ComponentRegistry.Render(component, apps)
+                    ComponentRegistry.Render(component, apps, usageSignals)
                 }
             }
         }
