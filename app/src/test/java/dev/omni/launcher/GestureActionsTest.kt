@@ -25,5 +25,6 @@ class GestureActionsTest {
         assertEquals("none", sanitizeGestureAction(null))
         assertEquals("none", sanitizeGestureAction("launch_arbitrary_intent"))
         assertEquals("open_settings", sanitizeGestureAction("open_settings"))
+        assertEquals("none", resolveHorizontalSwipeAction(-90f, 72f, "tampered", "open_settings"))
     }
 }
