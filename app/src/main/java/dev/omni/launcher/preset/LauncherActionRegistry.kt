@@ -17,7 +17,6 @@ object LauncherActionRegistry {
             "open_calendar" -> Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)
             else -> return false
         }
-        if (intent.resolveActivity(context.packageManager) == null) return false
         return runCatching {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
