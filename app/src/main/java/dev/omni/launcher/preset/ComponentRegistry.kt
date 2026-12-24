@@ -39,8 +39,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -536,7 +538,9 @@ private fun StackRenderer(component: LayoutComponent, apps: List<LaunchableApp>,
 @Composable
 private fun AppRow(app: LaunchableApp, showLabel: Boolean) {
     val context = LocalContext.current
-    val iconBitmap = remember(app.icon) { AppIconCache.bitmap(app.icon) }
+    val iconBitmap by produceState<ImageBitmap?>(null, app.icon) {
+        value = withContext(Dispatchers.IO) { AppIconCache.bitmap(app.icon) }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -544,11 +548,15 @@ private fun AppRow(app: LaunchableApp, showLabel: Boolean) {
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        androidx.compose.foundation.Image(
-            bitmap = iconBitmap,
-            contentDescription = if (showLabel) null else app.label,
-            modifier = Modifier.size(40.dp)
-        )
+        if (iconBitmap != null) {
+            androidx.compose.foundation.Image(
+                bitmap = iconBitmap!!,
+                contentDescription = if (showLabel) null else app.label,
+                modifier = Modifier.size(40.dp)
+            )
+        } else {
+            Spacer(Modifier.size(40.dp))
+        }
         if (showLabel) {
             Text(
                 app.label,
@@ -562,7 +570,9 @@ private fun AppRow(app: LaunchableApp, showLabel: Boolean) {
 @Composable
 private fun AppTile(app: LaunchableApp, showLabel: Boolean, tileSize: AdaptiveTileSize = AdaptiveTileSize.SMALL, usage: AppUsageSignal? = null, fillWidth: Boolean = true) {
     val context = LocalContext.current
-    val iconBitmap = remember(app.icon) { AppIconCache.bitmap(app.icon) }
+    val iconBitmap by produceState<ImageBitmap?>(null, app.icon) {
+        value = withContext(Dispatchers.IO) { AppIconCache.bitmap(app.icon) }
+    }
     Column(
         modifier = Modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.width(64.dp))
@@ -577,15 +587,20 @@ private fun AppTile(app: LaunchableApp, showLabel: Boolean, tileSize: AdaptiveTi
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        androidx.compose.foundation.Image(
-            bitmap = iconBitmap,
-            contentDescription = if (showLabel) null else app.label,
-            modifier = Modifier.size(when (tileSize) {
-                AdaptiveTileSize.LARGE -> 56.dp
-                AdaptiveTileSize.MEDIUM -> 48.dp
-                AdaptiveTileSize.SMALL -> 40.dp
-            })
-        )
+        val iconSize = when (tileSize) {
+            AdaptiveTileSize.LARGE -> 56.dp
+            AdaptiveTileSize.MEDIUM -> 48.dp
+            AdaptiveTileSize.SMALL -> 40.dp
+        }
+        if (iconBitmap != null) {
+            androidx.compose.foundation.Image(
+                bitmap = iconBitmap!!,
+                contentDescription = if (showLabel) null else app.label,
+                modifier = Modifier.size(iconSize)
+            )
+        } else {
+            Spacer(Modifier.size(iconSize))
+        }
         if (showLabel) {
             Text(
                 app.label,
