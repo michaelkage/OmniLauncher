@@ -44,12 +44,14 @@ object UsageIntelligence {
         val todayReset = now.toLocalDate().atTime(RESET_HOUR, 0).atZone(zone)
         val start = if (now.isBefore(todayReset)) todayReset.minusDays(1) else todayReset
         val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        return manager.queryUsageStats(
-            UsageStatsManager.INTERVAL_DAILY,
-            start.toInstant().toEpochMilli(),
-            now.toInstant().toEpochMilli()
-        ).orEmpty()
-            .groupBy { it.packageName }
+        val stats = runCatching {
+            manager.queryUsageStats(
+                UsageStatsManager.INTERVAL_DAILY,
+                start.toInstant().toEpochMilli(),
+                now.toInstant().toEpochMilli()
+            ).orEmpty()
+        }.getOrDefault(emptyList())
+        return stats.groupBy { it.packageName }
             .mapValues { (packageName, buckets) ->
                 AppUsageSignal(
                     packageName = packageName,
