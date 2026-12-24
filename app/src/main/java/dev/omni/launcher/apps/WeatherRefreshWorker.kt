@@ -1,10 +1,6 @@
 package dev.omni.launcher.apps
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
-import android.location.LocationManager
-import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.Constraints
@@ -13,42 +9,60 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 class WeatherRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val lat = prefs.getString(KEY_LAT, null)?.toDoubleOrNull() ?: return Result.success()
-        val lon = prefs.getString(KEY_LON, null)?.toDoubleOrNull() ?: return Result.success()
-        return runCatching {
-            val weather = WeatherService.fetch(lat, lon)
-            prefs.edit()
-                .putString(KEY_WEATHER_TEMP, weather.temperatureC.toString())
-                .putString(KEY_WEATHER_CODE, weather.description)
-                .putLong(KEY_WEATHER_UPDATED, System.currentTimeMillis())
-                .apply()
-        }.fold({ Result.success() }, { Result.retry() })
+        val weatherPrefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        var failed = false
+
+        // Dashboard network data is refreshed in one persistent, connectivity-constrained job.
+        runCatching { CurrencyRates.fetchDisplayedRates() }
+            .onSuccess { rates ->
+                weatherPrefs.edit()
+                    .putString(KEY_CURRENCY_RATES, Json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(),
+                        kotlinx.serialization.json.buildJsonObject { rates.forEach { (code, rate) -> put(code, kotlinx.serialization.json.JsonPrimitive(rate)) } }))
+                    .putLong(KEY_CURRENCY_UPDATED, System.currentTimeMillis())
+                    .apply()
+            }.onFailure { failed = true }
+
+        val lat = weatherPrefs.getString(KEY_LAT, null)?.toDoubleOrNull()
+        val lon = weatherPrefs.getString(KEY_LON, null)?.toDoubleOrNull()
+        if (lat != null && lon != null) {
+            runCatching { WeatherService.fetch(lat, lon) }
+                .onSuccess { weather ->
+                    weatherPrefs.edit()
+                        .putString(KEY_WEATHER_TEMP, weather.temperatureC.toString())
+                        .putString(KEY_WEATHER_CODE, weather.description)
+                        .putLong(KEY_WEATHER_UPDATED, System.currentTimeMillis())
+                        .apply()
+                }.onFailure { failed = true }
+        }
+        return if (failed) Result.retry() else Result.success()
     }
 
     companion object {
         const val PREFS = "omni_weather"
         const val KEY_LAT = "latitude"
         const val KEY_LON = "longitude"
+        const val KEY_CITY = "city"
+        const val KEY_LOCATION_MODE = "location_mode"
         const val KEY_WEATHER_TEMP = "temperature_c"
         const val KEY_WEATHER_CODE = "description"
         const val KEY_WEATHER_UPDATED = "updated_at"
-        private const val UNIQUE_WORK = "omni_weather_refresh"
+        const val KEY_CURRENCY_RATES = "currency_rates"
+        const val KEY_CURRENCY_UPDATED = "currency_updated_at"
+        private const val UNIQUE_WORK = "omni_dashboard_refresh"
 
         fun schedule(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
+            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val request = PeriodicWorkRequestBuilder<WeatherRefreshWorker>(1, TimeUnit.HOURS)
                 .setConstraints(constraints)
                 .build()
             WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
-                UNIQUE_WORK, ExistingPeriodicWorkPolicy.KEEP, request
+                UNIQUE_WORK, ExistingPeriodicWorkPolicy.UPDATE, request
             )
         }
 
@@ -60,7 +74,31 @@ class WeatherRefreshWorker(context: Context, params: WorkerParameters) : Corouti
 
 data class WeatherSnapshot(val temperatureC: Double, val description: String)
 
+data class GeocodedCity(val name: String, val country: String, val latitude: Double, val longitude: Double)
+
 object WeatherService {
+    fun geocode(city: String): GeocodedCity {
+        val term = city.trim()
+        require(term.length in 2..80) { "Enter a city name between 2 and 80 characters." }
+        val url = java.net.URL("https://geocoding-api.open-meteo.com/v1/search?name=${java.net.URLEncoder.encode(term, "UTF-8")}&count=1&language=en&format=json")
+        val connection = url.openConnection() as java.net.HttpURLConnection
+        connection.connectTimeout = 5_000
+        connection.readTimeout = 5_000
+        try {
+            check(connection.responseCode == 200) { "City search is temporarily unavailable." }
+            val root = Json.parseToJsonElement(connection.inputStream.bufferedReader().use { it.readText() }).jsonObject
+            val first = root["results"]?.let { it as? kotlinx.serialization.json.JsonArray }?.firstOrNull()
+                ?: throw IllegalArgumentException("No matching city found.")
+            val item = first.jsonObject
+            return GeocodedCity(
+                item["name"]!!.jsonPrimitive.content,
+                item["country"]?.jsonPrimitive?.content ?: "",
+                item["latitude"]!!.jsonPrimitive.content.toDouble(),
+                item["longitude"]!!.jsonPrimitive.content.toDouble()
+            )
+        } finally { connection.disconnect() }
+    }
+
     fun fetch(latitude: Double, longitude: Double): WeatherSnapshot {
         require(latitude in -90.0..90.0 && longitude in -180.0..180.0)
         val url = java.net.URL("https://api.open-meteo.com/v1/forecast?latitude=$latitude&longitude=$longitude&current=temperature_2m,weather_code")
@@ -69,27 +107,19 @@ object WeatherService {
         connection.readTimeout = 5_000
         connection.requestMethod = "GET"
         try {
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            val root = kotlinx.serialization.json.Json.parseToJsonElement(body).jsonObject
+            check(connection.responseCode == 200) { "Weather service returned HTTP ${connection.responseCode}." }
+            val root = Json.parseToJsonElement(connection.inputStream.bufferedReader().use { it.readText() }).jsonObject
             val current = root["current"]!!.jsonObject
-            val temperature = current["temperature_2m"]!!.jsonPrimitive.content.toDouble()
-            val code = current["weather_code"]!!.jsonPrimitive.content.toInt()
-            return WeatherSnapshot(temperature, weatherDescription(code))
-        } finally {
-            connection.disconnect()
-        }
+            return WeatherSnapshot(
+                current["temperature_2m"]!!.jsonPrimitive.content.toDouble(),
+                weatherDescription(current["weather_code"]!!.jsonPrimitive.content.toInt())
+            )
+        } finally { connection.disconnect() }
     }
 
     private fun weatherDescription(code: Int): String = when (code) {
-        0 -> "Clear"
-        1, 2 -> "Mostly clear"
-        3 -> "Cloudy"
-        45, 48 -> "Fog"
-        51, 53, 55 -> "Drizzle"
-        61, 63, 65 -> "Rain"
-        71, 73, 75 -> "Snow"
-        80, 81, 82 -> "Rain showers"
-        95, 96, 99 -> "Thunderstorm"
-        else -> "Weather"
+        0 -> "Clear"; 1, 2 -> "Mostly clear"; 3 -> "Cloudy"; 45, 48 -> "Fog"
+        51, 53, 55 -> "Drizzle"; 61, 63, 65 -> "Rain"; 71, 73, 75 -> "Snow"
+        80, 81, 82 -> "Rain showers"; 95, 96, 99 -> "Thunderstorm"; else -> "Weather"
     }
 }
