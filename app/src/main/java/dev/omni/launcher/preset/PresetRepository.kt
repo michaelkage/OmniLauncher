@@ -115,7 +115,7 @@ class PresetRepository(context: Context) {
         const val MAX_TOTAL_COMPONENTS = 500
         const val MAX_DEPTH = 12
         val SUPPORTED_COMPONENTS = setOf(
-            "clock_widget", "date_widget", "currency_widget", "expense_widget", "search_widget", "app_list_container", "list", "grid", "dock", "stack"
+            "clock_widget", "date_widget", "weather_widget", "currency_widget", "expense_widget", "search_widget", "app_list_container", "list", "grid", "dock", "stack"
         )
     }
 }
