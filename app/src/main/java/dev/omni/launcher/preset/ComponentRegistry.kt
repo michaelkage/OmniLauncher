@@ -64,6 +64,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -213,7 +214,7 @@ private fun WeatherRenderer() {
         if (!WeatherLocation.hasPermission(context)) { consentDialog = true; return }
         scope.launch {
             busy = true
-            val fixed = withContext(Dispatchers.IO) { runCatching { WeatherLocation.refreshCurrentLocation(context) }.getOrDefault(false) }
+            val fixed = withContext(Dispatchers.IO) { runCatching { withTimeout(15_000L) { WeatherLocation.refreshCurrentLocation(context) } }.getOrDefault(false) }
             if (fixed) {
                 prefs.edit().putBoolean("location_consent", true).remove(WeatherRefreshWorker.KEY_CITY).apply()
                 cityName = null
