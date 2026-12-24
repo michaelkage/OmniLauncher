@@ -239,24 +239,6 @@ private fun OmniHome(
         }
     }
 
-    fun performGestureAction(configuredAction: String) {
-        when (sanitizeGestureAction(configuredAction)) {
-            "open_search" -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
-            "open_settings" -> context.startActivity(Intent(Settings.ACTION_SETTINGS))
-            "toggle_adaptive_tiles" -> {
-                adaptiveTilesEnabled = !adaptiveTilesEnabled
-                preferences.edit().putBoolean("adaptive_tiles_enabled", adaptiveTilesEnabled).apply()
-            }
-            "next_preset" -> {
-                val choices = repository.bundledPresets
-                if (choices.isNotEmpty()) {
-                    val currentIndex = choices.indexOfFirst { it.id == selectedPresetId }.coerceAtLeast(-1)
-                    selectPreset(choices[(currentIndex + 1) % choices.size].id)
-                }
-            }
-        }
-    }
-
     fun selectPreset(selectionId: String) {
         val isSavedPreset = selectionId.startsWith("saved:")
         val presetId = if (isSavedPreset) selectionId.removePrefix("saved:") else selectionId
@@ -276,6 +258,24 @@ private fun OmniHome(
                     preferences.edit().putString("active_preset", selectedPresetId).apply()
                     error = null
                 }.onFailure { error = it.message ?: "Preset could not be loaded" }
+            }
+        }
+    }
+
+    fun performGestureAction(configuredAction: String) {
+        when (sanitizeGestureAction(configuredAction)) {
+            "open_search" -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
+            "open_settings" -> context.startActivity(Intent(Settings.ACTION_SETTINGS))
+            "toggle_adaptive_tiles" -> {
+                adaptiveTilesEnabled = !adaptiveTilesEnabled
+                preferences.edit().putBoolean("adaptive_tiles_enabled", adaptiveTilesEnabled).apply()
+            }
+            "next_preset" -> {
+                val choices = repository.bundledPresets
+                if (choices.isNotEmpty()) {
+                    val currentIndex = choices.indexOfFirst { it.id == selectedPresetId }.coerceAtLeast(-1)
+                    selectPreset(choices[(currentIndex + 1) % choices.size].id)
+                }
             }
         }
     }
