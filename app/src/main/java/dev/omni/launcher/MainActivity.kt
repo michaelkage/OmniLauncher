@@ -168,6 +168,7 @@ private fun OmniHome(
     var swipeLeftAction by remember { mutableStateOf(sanitizeGestureAction(preferences.getString("swipe_left_action", "none"))) }
     var swipeRightAction by remember { mutableStateOf(sanitizeGestureAction(preferences.getString("swipe_right_action", "none"))) }
     var swipeThresholdDp by remember { mutableStateOf(preferences.getFloat("swipe_threshold_dp", 72f).coerceIn(40f, 160f)) }
+    var gestureFeedback by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var presetMenuOpen by remember { mutableStateOf(false) }
     var moreMenuOpen by remember { mutableStateOf(false) }
@@ -192,6 +193,13 @@ private fun OmniHome(
     var accessChecking by remember { mutableStateOf(false) }
     var exportDocument by remember { mutableStateOf<PresetDocument?>(null) }
     var themePackToExport by remember { mutableStateOf<ThemePack?>(null) }
+
+    LaunchedEffect(gestureFeedback) {
+        if (gestureFeedback != null) {
+            delay(1_400)
+            gestureFeedback = null
+        }
+    }
 
     val effectiveUsageSignals = remember(usageSignals, pinnedPackages, apps) {
         val withPinned = usageSignals + pinnedPackages.associateWith { packageName ->
@@ -557,6 +565,14 @@ private fun OmniHome(
         if (document == null) {
             Text("No valid preset is active. Choose another preset or inspect the validation error.")
         } else {
+            if (gestureFeedback != null) {
+                Text(
+                    text = gestureFeedback!!,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().pointerInput(swipeLeftAction, swipeRightAction, swipeThresholdDp) {
                     var distance = 0f
@@ -567,7 +583,18 @@ private fun OmniHome(
                         },
                         onDragEnd = {
                             resolveHorizontalSwipeAction(distance, swipeThresholdDp.dp.toPx(), swipeLeftAction, swipeRightAction)
-                                ?.let(::performGestureAction)
+                                ?.let { action ->
+                                    val direction = if (distance < 0f) "Left" else "Right"
+                                    val label = when (action) {
+                                        "open_search" -> "Google search"
+                                        "open_settings" -> "Android settings"
+                                        "toggle_adaptive_tiles" -> "Adaptive tiles toggled"
+                                        "next_preset" -> "Next preset"
+                                        else -> "No action assigned"
+                                    }
+                                    gestureFeedback = "Swipe $direction · $label"
+                                    performGestureAction(action)
+                                }
                             distance = 0f
                         },
                         onDragCancel = { distance = 0f }
