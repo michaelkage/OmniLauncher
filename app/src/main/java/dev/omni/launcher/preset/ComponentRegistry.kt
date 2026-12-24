@@ -167,7 +167,7 @@ private fun GridRenderer(component: LayoutComponent, apps: List<LaunchableApp>, 
                         else GridItemSpan(minOf(2, component.columns.coerceIn(1, 8)))
                     }
                 ) { app ->
-                    AppTile(app, component.showLabels, adaptiveTiles[app.packageName] ?: AdaptiveTileSize.SMALL)
+                    AppTile(app, component.showLabels, adaptiveTiles[app.packageName] ?: AdaptiveTileSize.SMALL, usage[app.packageName])
                 }
             }
         }
@@ -232,7 +232,7 @@ private fun AppRow(app: LaunchableApp, showLabel: Boolean) {
 }
 
 @Composable
-private fun AppTile(app: LaunchableApp, showLabel: Boolean, tileSize: AdaptiveTileSize = AdaptiveTileSize.SMALL) {
+private fun AppTile(app: LaunchableApp, showLabel: Boolean, tileSize: AdaptiveTileSize = AdaptiveTileSize.SMALL, usage: AppUsageSignal? = null) {
     val context = LocalContext.current
     val iconBitmap = remember(app.icon) { app.icon.toBitmap(96, 96).asImageBitmap() }
     Column(
@@ -268,7 +268,21 @@ private fun AppTile(app: LaunchableApp, showLabel: Boolean, tileSize: AdaptiveTi
                 overflow = TextOverflow.Ellipsis
             )
         }
+        if (tileSize == AdaptiveTileSize.LARGE && usage != null) {
+            Text(
+                formatUsageDuration(usage.foregroundMillis),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
+}
+
+internal fun formatUsageDuration(foregroundMillis: Long): String {
+    val totalMinutes = foregroundMillis.coerceAtLeast(0L) / 60_000L
+    val hours = totalMinutes / 60L
+    val minutes = totalMinutes % 60L
+    return if (hours > 0L) "${hours}h ${minutes}m" else "${minutes}m"
 }
 
 @Composable
