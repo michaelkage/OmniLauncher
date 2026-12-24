@@ -393,18 +393,7 @@ private fun OmniHome(
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().pointerInput(doubleTapAction) {
-            detectTapGestures(onDoubleTap = {
-                when (doubleTapAction) {
-                    "toggle_adaptive_tiles" -> {
-                        adaptiveTilesEnabled = !adaptiveTilesEnabled
-                        preferences.edit().putBoolean("adaptive_tiles_enabled", adaptiveTilesEnabled).apply()
-                    }
-                    "open_search" -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
-                    "open_settings" -> context.startActivity(Intent(Settings.ACTION_SETTINGS))
-                }
-            })
-        }.padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(
@@ -412,7 +401,22 @@ private fun OmniHome(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column {
-                Text("OMNI", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "OMNI",
+                    modifier = Modifier.pointerInput(doubleTapAction) {
+                        detectTapGestures(onDoubleTap = {
+                            when (doubleTapAction) {
+                                "toggle_adaptive_tiles" -> {
+                                    adaptiveTilesEnabled = !adaptiveTilesEnabled
+                                    preferences.edit().putBoolean("adaptive_tiles_enabled", adaptiveTilesEnabled).apply()
+                                }
+                                "open_search" -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
+                                "open_settings" -> context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                            }
+                        })
+                    },
+                    style = MaterialTheme.typography.titleLarge
+                )
                 Text(preset?.metadata?.name ?: "Loading preset…", style = MaterialTheme.typography.labelMedium)
             }
             Row {
@@ -561,7 +565,7 @@ private fun OmniHome(
             title = { Text("Gesture settings") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Double-tap an empty area of the home screen")
+                    Text("Double-tap the OMNI logo on the home screen")
                     listOf(
                         "none" to "Do nothing",
                         "toggle_adaptive_tiles" to "Toggle adaptive app tiles",
