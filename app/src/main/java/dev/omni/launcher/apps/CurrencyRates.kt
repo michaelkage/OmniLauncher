@@ -25,14 +25,18 @@ object CurrencyRates {
                 "Currency service returned HTTP ${connection.responseCode}"
             }
             val payload = connection.inputStream.bufferedReader().use { it.readText() }
-            val root = JSONObject(payload)
-            check(root.optString("result") == "success") { "Currency service did not return rates." }
-            val rates = root.getJSONObject("rates")
-            return displayedCurrencies.mapNotNull { code ->
-                if (rates.has(code)) code to rates.getDouble(code) else null
-            }.toMap()
+            return parseDisplayedRates(payload)
         } finally {
             connection.disconnect()
         }
+    }
+
+    internal fun parseDisplayedRates(payload: String): Map<String, Double> {
+        val root = JSONObject(payload)
+        check(root.optString("result") == "success") { "Currency service did not return rates." }
+        val rates = root.getJSONObject("rates")
+        return displayedCurrencies.mapNotNull { code ->
+            if (rates.has(code)) code to rates.getDouble(code) else null
+        }.toMap()
     }
 }
