@@ -66,6 +66,7 @@ object ComponentRegistry {
         "date_widget" to { _, _, _ -> DateRenderer() },
         "currency_widget" to { _, _, _ -> CurrencyRenderer() },
         "expense_widget" to { _, _, _ -> ExpenseRenderer() },
+        "search_widget" to { _, _, _ -> SearchRenderer() },
         "app_list_container" to { component, apps, _ -> ListRenderer(component, apps) },
         "list" to { component, apps, _ -> ListRenderer(component, apps) },
         "grid" to { component, apps, usage -> GridRenderer(component, apps, usage) },
@@ -192,6 +193,31 @@ private fun CurrencyRenderer() {
             }
         }
     }
+}
+
+@Composable
+private fun SearchRenderer() {
+    val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    fun search() {
+        val term = query.trim()
+        if (term.isNotEmpty()) {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + android.net.Uri.encode(term)))
+            context.startActivity(intent)
+        }
+    }
+    androidx.compose.material3.OutlinedTextField(
+        value = query,
+        onValueChange = { query = it },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        label = { Text("Search Google") },
+        trailingIcon = {
+            androidx.compose.material3.TextButton(onClick = { search() }, enabled = query.isNotBlank()) {
+                Text("Search")
+            }
+        }
+    )
 }
 
 @Composable
