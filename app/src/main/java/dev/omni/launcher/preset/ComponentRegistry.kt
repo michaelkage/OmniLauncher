@@ -250,8 +250,14 @@ private fun WeatherRenderer() {
     LaunchedEffect(Unit) {
         val lat = prefs.getString(WeatherRefreshWorker.KEY_LAT, null)?.toDoubleOrNull()
         val lon = prefs.getString(WeatherRefreshWorker.KEY_LON, null)?.toDoubleOrNull()
-        cityName = prefs.getString(WeatherRefreshWorker.KEY_CITY, null)
         if (lat != null && lon != null) WeatherRefreshWorker.schedule(context)
+        while (true) {
+            temperature = prefs.getString(WeatherRefreshWorker.KEY_WEATHER_TEMP, null)
+            description = prefs.getString(WeatherRefreshWorker.KEY_WEATHER_CODE, null)
+            cityName = prefs.getString(WeatherRefreshWorker.KEY_CITY, null)
+            updatedAt = prefs.getLong(WeatherRefreshWorker.KEY_WEATHER_UPDATED, 0L)
+            delay(30_000L)
+        }
     }
 
     Card(modifier = Modifier.fillMaxWidth().clickable { chooserOpen = true }) {
