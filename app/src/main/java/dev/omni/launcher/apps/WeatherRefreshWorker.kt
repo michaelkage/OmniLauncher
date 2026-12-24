@@ -31,7 +31,7 @@ class WeatherRefreshWorker(context: Context, params: WorkerParameters) : Corouti
 
         val lat = weatherPrefs.getString(KEY_LAT, null)?.toDoubleOrNull()
         val lon = weatherPrefs.getString(KEY_LON, null)?.toDoubleOrNull()
-        if (lat != null && lon != null) {
+        if (lat != null && lon != null && (weatherPrefs.getString(KEY_LOCATION_MODE, "city") != "device" || WeatherLocation.hasPermission(applicationContext))) {
             runCatching { WeatherService.fetch(lat, lon) }
                 .onSuccess { weather ->
                     weatherPrefs.edit()
