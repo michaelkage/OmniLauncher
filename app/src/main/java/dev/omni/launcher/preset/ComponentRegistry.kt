@@ -138,13 +138,19 @@ private fun ListRenderer(component: LayoutComponent, apps: List<LaunchableApp>) 
 @Composable
 private fun GridRenderer(component: LayoutComponent, apps: List<LaunchableApp>, usage: Map<String, AppUsageSignal>) {
     var query by remember { mutableStateOf("") }
-    val visible = remember(apps, component.filter, component.maxVisibleItems, query, usage) {
+    val rankedApps = remember(apps, component.filter, component.maxVisibleItems, query, usage) {
         val filtered = filteredApps(component, apps, query)
-        if (usage.isEmpty()) filtered else UsageIntelligence.rank(filtered, usage).map { it.app }
+        if (usage.isEmpty()) emptyList() else UsageIntelligence.rank(filtered, usage)
     }
-    val adaptiveTiles = remember(visible, usage) {
-        if (usage.isEmpty()) emptyMap() else UsageIntelligence.rank(visible, usage)
-            .associate { it.app.packageName to it.tileSize }
+    val visible = remember(apps, component.filter, component.maxVisibleItems, query, usage, component.behavior) {
+        val filtered = filteredApps(component, apps, query)
+        when {
+            usage.isEmpty() || component.behavior == "alphabetical" -> filtered
+            else -> rankedApps.map { it.app }
+        }
+    }
+    val adaptiveTiles = remember(rankedApps) {
+        rankedApps.associate { it.app.packageName to it.tileSize }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (component.showSearch) {
