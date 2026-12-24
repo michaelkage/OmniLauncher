@@ -121,22 +121,30 @@ object WeatherService {
 
     internal fun parseGeocodedCity(payload: String): GeocodedCity {
         val root = Json.parseToJsonElement(payload).jsonObject
-        val first = root["results"]?.let { it as? kotlinx.serialization.json.JsonArray }?.firstOrNull()
+        val first = root["results"] as? kotlinx.serialization.json.JsonArray
+        val item = first?.firstOrNull()?.jsonObject
             ?: throw IllegalArgumentException("No matching city found.")
-        val item = first.jsonObject
-        val latitude = item["latitude"]!!.jsonPrimitive.content.toDouble()
-        val longitude = item["longitude"]!!.jsonPrimitive.content.toDouble()
-        require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "Invalid city coordinates." }
-        return GeocodedCity(item["name"]!!.jsonPrimitive.content,
-            item["country"]?.jsonPrimitive?.content ?: "", latitude, longitude)
+        val name = item["name"]?.jsonPrimitive?.content?.trim().orEmpty()
+        val latitude = item["latitude"]?.jsonPrimitive?.content?.toDoubleOrNull()
+            ?: throw IllegalArgumentException("City response is missing valid latitude.")
+        val longitude = item["longitude"]?.jsonPrimitive?.content?.toDoubleOrNull()
+            ?: throw IllegalArgumentException("City response is missing valid longitude.")
+        require(name.isNotBlank()) { "City response is missing a name." }
+        require(latitude.isFinite() && longitude.isFinite() &&
+            latitude in -90.0..90.0 && longitude in -180.0..180.0) { "Invalid city coordinates." }
+        return GeocodedCity(name, item["country"]?.jsonPrimitive?.content.orEmpty(), latitude, longitude)
     }
 
     internal fun parseWeather(payload: String): WeatherSnapshot {
         val root = Json.parseToJsonElement(payload).jsonObject
-        val current = root["current"]!!.jsonObject
-        val temperature = current["temperature_2m"]!!.jsonPrimitive.content.toDouble()
+        val current = root["current"]?.jsonObject
+            ?: throw IllegalArgumentException("Weather response is missing current conditions.")
+        val temperature = current["temperature_2m"]?.jsonPrimitive?.content?.toDoubleOrNull()
+            ?: throw IllegalArgumentException("Weather response is missing a valid temperature.")
+        val code = current["weather_code"]?.jsonPrimitive?.content?.toIntOrNull()
+            ?: throw IllegalArgumentException("Weather response is missing a valid condition code.")
         require(temperature.isFinite()) { "Invalid temperature." }
-        return WeatherSnapshot(temperature, weatherDescription(current["weather_code"]!!.jsonPrimitive.content.toInt()))
+        return WeatherSnapshot(temperature, weatherDescription(code))
     }
 
     private fun weatherDescription(code: Int): String = when (code) {
