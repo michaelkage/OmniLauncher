@@ -41,4 +41,18 @@ class UsageIntelligenceTest {
         )
         assertEquals("pinned", UsageIntelligence.rankPackages(packages, usage, 10_000L).first().packageName)
     }
+    @Test
+    fun pinnedAppWithoutUsageHistoryStillGetsPriorityAndLargeTile() {
+        val ranked = UsageIntelligence.rankPackages(
+            listOf("frequent", "pinned"),
+            mapOf(
+                "frequent" to AppUsageSignal("frequent", 3_600_000L, 9_000L),
+                "pinned" to AppUsageSignal("pinned", 0L, 0L, pinned = true)
+            ),
+            nowEpochMillis = 10_000L
+        )
+        assertEquals("pinned", ranked.first().packageName)
+        assertEquals(AdaptiveTileSize.LARGE, ranked.first().tileSize)
+    }
+
 }
