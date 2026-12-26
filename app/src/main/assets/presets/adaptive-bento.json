@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "preset_metadata": {
+    "id": "org.omni.preset.adaptive-bento",
+    "name": "Adaptive Bento",
+    "author": "Omni",
+    "version": "1.0.0",
+    "engine_version": "0.3.0"
+  },
+  "global_styles": {
+    "font_family": "system_sans",
+    "animation_curve": "standard"
+  },
+  "interaction_matrix": [],
+  "layout_hierarchy": {
+    "type": "vertical_scroll_stack",
+    "alignment": "center",
+    "padding": { "top": 28, "left": 20, "right": 20, "bottom": 24 },
+    "components": [
+      { "type": "clock_widget", "style": "editorial_24h" },
+      { "type": "date_widget" },
+      { "type": "weather_widget" },
+      { "type": "currency_widget" },
+      { "type": "expense_widget" },
+      { "type": "search_widget" },
+      {
+        "type": "grid",
+        "behavior": "usage_adaptive",
+        "columns": 4,
+        "spacing": 10,
+        "show_labels": true,
+        "show_search": true,
+        "max_visible_items": 32
+      },
+      {
+        "type": "dock",
+        "spacing": 14,
+        "show_labels": false,
+        "max_visible_items": 5
+      }
+    ]
+  }
+}
