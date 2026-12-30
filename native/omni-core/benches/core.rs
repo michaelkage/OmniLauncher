@@ -1,0 +1,3 @@
+use criterion::{black_box,criterion_group,criterion_main,Criterion};use omni_core::search::{filter_apps,AppRef,Ordering};
+fn bench(c:&mut Criterion){let labels:Vec<_>=(0..1000).map(|i|format!("Application {i:04}")).collect();let pkgs:Vec<_>=(0..1000).map(|i|format!("dev.example.app{i}")).collect();let apps:Vec<_>=labels.iter().zip(&pkgs).map(|(label,package_name)|AppRef{label,package_name}).collect();c.bench_function("app_search_1000",|b|b.iter(||filter_apps(black_box(&apps),black_box("application 09"),&[],Ordering::Alphabetical,Some(40))));}
+criterion_group!(benches,bench);criterion_main!(benches);

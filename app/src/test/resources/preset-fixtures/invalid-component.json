@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "preset_metadata": { "id": "invalid-fixture", "name": "Invalid Fixture" },
+  "layout_hierarchy": {
+    "type": "vertical_scroll_stack",
+    "components": [{ "type": "unregistered_component" }]
+  }
+}
